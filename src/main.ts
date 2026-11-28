@@ -2511,7 +2511,8 @@ class BambuPrintSync extends Plugin {
     };
     btn("plus", t("btnAddModel"), true, () => new AddLinkModal(this.app, this).open());
     btn("refresh-cw", t("btnSync"), false, () => this.sync());
-    btn("file-plus", t("btnNewPrint"), false, () => this.newNote("print"));
+    // An empty print note is still the "New print note" command; the bar has the tables instead.
+    btn("table", t("btnTables"), false, () => this.openBase());
     btn("disc-3", t("btnNewSpool"), false, () => this.newNote("spool"));
     const board = el.createDiv({ cls: "bambu-board" });
     this.boards = (this.boards || []).filter((b) => b.isConnected !== false);
@@ -2559,14 +2560,6 @@ class BambuPrintSync extends Plugin {
         this.boardLimit = 15;
         this.fillBoard(box);
       });
-    });
-    // The tables (all prints, by month, cost, spools) live in the base.
-    const tables = tabs.createEl("button", { cls: "bambu-board-tab bambu-board-tables", attr: { "aria-label": t("btnTables") } });
-    const ti = tables.createSpan();
-    if (setIcon) setIcon(ti, "table");
-    tables.addEventListener("click", (e) => {
-      e.preventDefault();
-      this.openBase();
     });
     const items = this.boardItems(this.boardTab);
     const list = box.createDiv({ cls: "bambu-board-list" });

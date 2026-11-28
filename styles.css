@@ -262,7 +262,7 @@
 
 .bambu-board-tabs {
   display: flex;
-  gap: var(--size-2-2);
+  gap: var(--size-2-1);
   overflow-x: auto;
   scrollbar-width: none;
   padding-bottom: var(--size-2-2);
@@ -278,7 +278,7 @@
   align-items: center;
   gap: var(--size-2-2);
   border-radius: 999px;
-  padding: var(--size-2-2) var(--size-4-3);
+  padding: var(--size-2-2) var(--size-4-2);
   background: var(--background-secondary);
   color: var(--text-muted);
   box-shadow: none;
@@ -406,18 +406,6 @@
 .bambu-board-more {
   width: 100%;
   margin-top: var(--size-4-2);
-}
-
-.bambu-board-tables {
-  margin-left: auto;
-  padding: var(--size-2-2) var(--size-4-2);
-  background: transparent;
-  border: 1px solid var(--background-modifier-border-hover);
-}
-
-.bambu-board-tables svg {
-  width: 16px;
-  height: 16px;
 }
 
 .bambu-row-link {

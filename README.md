@@ -23,7 +23,7 @@ Keep your 3D printing log where the rest of your notes live. **Bambu Print Sync*
 
 | | |
 |---|---|
-| 🗂 **Print queue** | Plan prints as notes and see them on a board: tabs Planned → Printing → Done / Failed, compact rows with the picture, usage, cost and spools. Tap a spool to change it. The tables are the icon next to the tabs. |
+| 🗂 **Print queue** | Plan prints as notes and see them on a board: tabs Planned → Printing → Done / Failed, compact rows with the picture, usage, cost and spools. Tap a spool to change it. The tables open from the “Tables” button above the board. |
 | 📎 **Queue from a link** | Click **Add model** above the board, paste a MakerWorld, Printables, Thingiverse or Cults3D link, and a planned print with the model's picture appears in the queue. |
 | 💰 **Spending at a glance** | The print dashboard opens with tiles: spent in total, this month, last month and on failed prints, with print count, kilograms and hours. It always uses the full width of the pane, even with *Readable line length* on (a dashboard made before 0.9.5 needs `cssclasses: bambu-dashboard` in its properties). |
 | 🎨 **Spools by colour** | *New spool* shows the material and colour pairs your printer actually used, as colour tiles; pick one, or choose a material from the list and a colour with the colour picker. When adding a model you can pick the spool by colour too. |
@@ -100,7 +100,7 @@ Your notes stay plain Markdown with properties. The plugin only reads and writes
 | New spool note | Opens the spool window: colour tiles from your prints, material list, colour picker, brand, weight and price. |
 | Choose the spool for this print | Pick a spool by colour for the open print note. Also a spool button at the top of the note and an item in its ⋮ menu. |
 | Link spools to prints without one | Sets the spool on prints that have none. A new spool and every sync do this by themselves. For running prints without a spool it says why none was found. |
-| Create print dashboard | Creates a note with spending tiles and the **Add model**, **Refresh**, **Empty card** and **New spool** buttons above the embedded tracker. |
+| Create print dashboard | Creates a note with spending tiles and the **Add model**, **Refresh**, **Tables** and **New spool** buttons above the print board. |
 | Create tracker base | Writes the Bases file with Queue, All prints, By month, Failed, Cost breakdown and Spools views. |
 | Recalculate cost of all prints | Rewrites the cost of every print with the current rates. |
 | Make this device the main one (on/off) | Switches which device imports from the cloud (see *Using it with a vault sync*). |
