@@ -762,6 +762,14 @@ function parseUsage(list) {
   return out;
 }
 
+/** Every spool a print used, as links for the board: from `usage`, else `spool`. */
+function spoolLinks(fm) {
+  const parts = parseUsage(fm.usage);
+  if (parts.length) return [...new Set(parts.map((p) => p.link))].map((l) => `[[${l}]]`);
+  const one = linkTarget(fm.spool);
+  return one ? [`[[${one}]]`] : [];
+}
+
 function filamentLines(rec) {
   return rec.filaments.map((f) => `${f.type || "?"} #${f.color || "??????"} — ${f.grams} g`);
 }
@@ -820,6 +828,8 @@ function autoSpools(fm, spools, st, late) {
         spool_late: undefined,
         spool_deducted: fm.spool_late ? undefined : fm.spool_deducted,
       };
+  const links = spoolLinks(next);
+  next.spools = links.length ? links : undefined;
   const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
   if (Object.keys(next).every((k) => same(fm[k], next[k]))) return null;
   return next;
@@ -1144,13 +1154,13 @@ function parseModelUrl(text) {
 function buildBase(root, st, lang) {
   const L = lang === "ru"
     ? { queue: "Очередь", all: "Все печати", month: "По месяцам", failed: "Провалы", spools: "Катушки",
-        status: "Статус", spool: "Катушка", grams: "Граммы", printed: "Дата печати", hours: "Часы", time: "Время",
+        status: "Статус", spool: "Катушка", spools2: "Катушки", grams: "Граммы", printed: "Дата печати", hours: "Часы", time: "Время",
         cost: "Стоимость", priceKg: "Цена за кг", monthCol: "Месяц", usage: "Расход", material: "Материал",
         color: "Цвет", brand: "Бренд", spoolStatus: "Состояние",
         noDate: "без даты", h: "ч ", m: "м", g: " г", model: "Модель", digits: 0,
         costView: "Стоимость", fil: "Пластик", power: "Электричество", wear: "Износ" }
     : { queue: "Queue", all: "All prints", month: "By month", failed: "Failed", spools: "Spools",
-        status: "Status", spool: "Spool", grams: "Grams", printed: "Printed", hours: "Hours", time: "Time",
+        status: "Status", spool: "Spool", spools2: "Spools", grams: "Grams", printed: "Printed", hours: "Hours", time: "Time",
         cost: "Cost", priceKg: "Price per kg", monthCol: "Month", usage: "Usage", material: "Material",
         color: "Colour", brand: "Brand", spoolStatus: "State",
         noDate: "no date", h: "h ", m: "m", g: " g", model: "Model", digits: 2,
@@ -1172,6 +1182,8 @@ properties:
     displayName: ${q(L.status)}
   note.spool:
     displayName: ${q(L.spool)}
+  note.spools:
+    displayName: ${q(L.spools2)}
   note.grams:
     displayName: ${q(L.grams)}
   note.printed:
@@ -1225,7 +1237,7 @@ views:
       - file.name
       - formula.card
       - model_url
-      - spool
+      - spools
   - type: table
     name: ${q(L.all)}
     filters:
@@ -1235,7 +1247,7 @@ views:
       - file.name
       - status
       - printed
-      - spool
+      - spools
       - grams
       - formula.time
       - formula.hours
@@ -1275,7 +1287,7 @@ views:
     order:
       - file.name
       - printed
-      - spool
+      - spools
       - grams
       - formula.cost
     summaries:
@@ -1447,7 +1459,10 @@ class BambuPrintSync extends Plugin {
       })
     );
     this.registerEvent(this.app.workspace.on("file-open", () => this.addSpoolAction()));
-    this.app.workspace.onLayoutReady(() => this.addSpoolAction());
+    this.app.workspace.onLayoutReady(() => {
+      this.addSpoolAction();
+      this.upgradeBase().catch((e) => console.debug("[bambu-print-sync] base", e));
+    });
 
     this.registerEvent(
       this.app.workspace.on("editor-paste", (evt, editor) => this.onPaste(evt, editor))
@@ -2091,7 +2106,10 @@ class BambuPrintSync extends Plugin {
       // Planned models added on another device without weight, time or picture: read their page.
       covers += await this.fillEstimates();
       // Prints still without a filament cost get one once a spool or the default price is known.
-      for (const f of this.filesIn(st.printsFolder)) await this.updateCost(f, false);
+      for (const f of this.filesIn(st.printsFolder)) {
+        await this.syncSpoolList(f);
+        await this.updateCost(f, false);
+      }
 
       const parts = [];
       if (created) parts.push(t("created", { n: created }));
@@ -2257,6 +2275,9 @@ class BambuPrintSync extends Plugin {
       // Chosen by hand: the sync no longer changes it, and one spool takes all the grams.
       delete fm.spool_auto;
       if (!fm.spool_deducted) delete fm.usage;
+      const links = spoolLinks(fm);
+      if (links.length) fm.spools = links;
+      else delete fm.spools;
     });
     // The spool's price changes what the print cost, even for a finished one.
     if (this.isPrimary()) await this.updateCost(file, true);
@@ -2387,8 +2408,9 @@ class BambuPrintSync extends Plugin {
         : [];
     for (const f of targets) {
       clearTimeout(this.costTimers.get(f.path));
-      this.costTimers.set(f.path, setTimeout(() => {
+      this.costTimers.set(f.path, setTimeout(async () => {
         this.costTimers.delete(f.path);
+        if (this.isPrint(f)) await this.syncSpoolList(f);
         this.updateCost(f, false);
       }, 400));
     }
@@ -2407,6 +2429,20 @@ class BambuPrintSync extends Plugin {
     if (!force && final && num(fm.cost) > 0 && !(num(fm.cost_filament) === 0 && c.cost_filament > 0)) return false;
     if (Object.keys(c).every((k) => num(fm[k]) === c[k] && fm[k] !== undefined)) return false;
     await this.app.fileManager.processFrontMatter(file, (f) => Object.assign(f, c));
+    return true;
+  }
+
+  /** Keep the `spools` list of a print in step with `spool` and `usage` (hand edits, older notes). */
+  async syncSpoolList(file) {
+    const fm = this.fm(file);
+    if (fm.type !== "print") return false;
+    const links = spoolLinks(fm);
+    const cur = Array.isArray(fm.spools) ? fm.spools.map(String) : fm.spools ? [String(fm.spools)] : [];
+    if (JSON.stringify(cur) === JSON.stringify(links)) return false;
+    await this.app.fileManager.processFrontMatter(file, (pfm) => {
+      if (links.length) pfm.spools = links;
+      else delete pfm.spools;
+    });
     return true;
   }
 
@@ -2517,6 +2553,24 @@ class BambuPrintSync extends Plugin {
     const path = await this.createDashboard(false);
     const file = path && this.app.vault.getAbstractFileByPath(path);
     if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
+  }
+
+  /** Older bases show one spool per print: switch them to the `spools` list. */
+  async upgradeBase() {
+    if (!this.isPrimary()) return;
+    const root = this.rootFolder();
+    const names = LANG === "ru" ? ["База печатей.base", "3D печать.base"] : ["Print tracker.base", "3D printing.base"];
+    for (const n of names) {
+      const file = this.app.vault.getAbstractFileByPath(normalizePath(`${root}/${n}`));
+      if (!(file instanceof TFile)) continue;
+      const text = await this.app.vault.read(file);
+      if (!text.includes("note.spool:") || text.includes("note.spools:")) continue;
+      const label = LANG === "ru" ? "Катушки" : "Spools";
+      const next = text
+        .replace(/(  note\.spool:\n    displayName: [^\n]*\n)/, `$1  note.spools:\n    displayName: "${label}"\n`)
+        .replace(/^(\s+)- spool$/gm, "$1- spools");
+      if (next !== text) await this.app.vault.modify(file, next);
+    }
   }
 
   async createBase(quiet) {

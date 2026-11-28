@@ -117,6 +117,8 @@ const app = {
     getAbstractFileByPath: (p) =>
       files.get(p) ? files.get(p).file : isFolder(p) ? { children: [...files.keys()].filter((k) => k.startsWith(p + "/")).map((k) => files.get(k).file) } : null,
     createFolder: async () => {},
+    read: async (f) => files.get(f.path).text || "",
+    modify: async (f, text) => { files.get(f.path).text = text; },
     createBinary: async (p, data) => {
       const file = add(p, {});
       files.get(p).binary = data;
@@ -273,6 +275,17 @@ fixture = {
   assert.ok(!files.get(dash).text.includes("#Spools]]"), "spools stay a view of the base, not a second table");
   assert.ok(!files.has("3D/Print tracker.base"), "no second base");
   assert.equal(plugin.settings.pasteToQueue, false, "paste-to-queue is off by default");
+
+  // A base made by an older version shows one spool: it is switched to the list of all spools.
+  const fresh = buildBase("3D", ru, "ru");
+  assert.ok(fresh.includes("note.spools:") && !/^\s+- spool$/m.test(fresh), "new base shows every spool");
+  const oldBase = fresh.replace(/  note\.spools:\n    displayName: [^\n]*\n/, "").replace(/^(\s+)- spools$/gm, "$1- spool");
+  files.get("3D/3D printing.base").text = oldBase;
+  await plugin.upgradeBase();
+  const upgraded = files.get("3D/3D printing.base").text;
+  assert.ok(upgraded.includes("note.spools:") && /^\s+- spools$/m.test(upgraded) && !/^\s+- spool$/m.test(upgraded), "old base upgraded");
+  await plugin.upgradeBase();
+  assert.equal(files.get("3D/3D printing.base").text, upgraded, "upgrade runs once");
 
   // Pasting a model link into any note queues it (when enabled); pasting it again does not duplicate.
   plugin.settings.pasteToQueue = true;
@@ -446,6 +459,7 @@ fixture = {
   const onlyWhite = Object.assign({}, twoColours, pt);
   pt = autoSpools(onlyWhite, [white, grey], ru, false);
   assert.deepEqual(pt.usage, ["[[PETG White]]: 50", "[[PETG Grey]]: 20"], "a spool added later joins an automatic choice");
+  assert.deepEqual(pt.spools, ["[[PETG White]]", "[[PETG Grey]]"], "the board lists every spool of a multi-colour print");
   assert.equal(autoSpools(Object.assign({}, twoColours, { spool: "[[Mine]]" }), [white, grey], ru, false), null, "a spool chosen by hand is kept");
   assert.equal(autoSpools(Object.assign({}, onlyWhite, { spool: "[[Mine]]" }), [white, grey], ru, false), null, "changed by hand after the sync");
   pt = autoSpools({ filaments: ["PETG #FFFFFF — 5 g"] }, [white], ru, true);

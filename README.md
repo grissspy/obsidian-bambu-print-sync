@@ -120,6 +120,7 @@ Your notes stay plain Markdown with properties. The plugin only reads and writes
 | `printed` | `2026-11-26` | sync |
 | `plate` | `1` | you or sync |
 | `filaments` | `PLA #000000 — 42.4 g` | sync |
+| `spools` | `["[[PETG White]]", "[[PETG Grey]]"]` | the plugin: every spool of the print, shown on the board |
 | `usage` | `"[[PLA Basic Black]]: 30"` | sync: grams per spool |
 | `spool_auto` | `"[[PLA Basic Black]]"` | sync: the plugin chose the spool; change `spool` by hand and it is left alone |
 | `spool_late` | `true` | the spool was added after the print; the link is kept as it is |
