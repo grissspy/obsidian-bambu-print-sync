@@ -46,6 +46,14 @@ const STRINGS = {
     boardMore: "Show {n} more",
     boardNoSpool: "+ spool",
     boardModel: "Model",
+    boardSearch: "Search",
+    boardNothingFound: "Nothing found",
+    sortDate: "By date",
+    sortCostDesc: "Most expensive",
+    sortCostAsc: "Cheapest",
+    sortTimeDesc: "Longest",
+    sortTimeAsc: "Quickest",
+    sortGramsDesc: "Heaviest",
     attached: "spools linked: {n}",
     whyNoFilament: "the Bambu cloud sent no filament for this print (external spool?): choose the spool by hand",
     whyNoMaterial: "no spool of {f}: add one with “New spool”",
@@ -261,6 +269,14 @@ const STRINGS = {
     boardMore: "Показать ещё {n}",
     boardNoSpool: "+ катушка",
     boardModel: "Модель",
+    boardSearch: "Поиск",
+    boardNothingFound: "Ничего не нашлось",
+    sortDate: "По дате",
+    sortCostDesc: "Дороже",
+    sortCostAsc: "Дешевле",
+    sortTimeDesc: "Дольше",
+    sortTimeAsc: "Быстрее",
+    sortGramsDesc: "Тяжелее",
     attached: "привязано катушек: {n}",
     whyNoFilament: "облако Bambu не прислало пластик для этой печати (внешняя катушка?): выбери катушку вручную",
     whyNoMaterial: "нет катушки {f}: добавь её через «Новая катушка»",
@@ -1002,6 +1018,31 @@ function printStats(prints, st, now) {
 }
 
 /** 1234.5 → "1 234,50 ₽" in Russian, "$1,234.50"-style digits otherwise. */
+/** Board rows whose name has every word of the query. */
+function filterBoard(items, query) {
+  const words = String(query || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return items;
+  return items.filter((x) => {
+    const hay = `${x.fm.bambu_title || ""} ${x.fm.title || ""} ${x.file.basename} ${x.fm.model_site || ""}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  });
+}
+
+/** Sort board rows: "date" keeps the tab's own order; cost, time or grams, "-" largest first. */
+function sortBoard(items, key) {
+  if (!key || key === "date") return items;
+  const dir = key.endsWith("+") ? 1 : -1;
+  const by = key.slice(0, -1);
+  const val = (fm) => (by === "cost" ? num(fm.cost) : by === "time" ? num(fm.time_h) * 60 + num(fm.time_m) : num(fm.grams));
+  // Rows without the value go last either way.
+  return items.slice().sort((a, b) => {
+    const va = val(a.fm);
+    const vb = val(b.fm);
+    if (!va !== !vb) return va ? -1 : 1;
+    return dir * (va - vb);
+  });
+}
+
 function money(x, st) {
   const cur = (st && st.currency) || "";
   const n = Number(x || 0).toLocaleString(LANG === "ru" ? "ru-RU" : "en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -2561,19 +2602,45 @@ class BambuPrintSync extends Plugin {
         this.fillBoard(box);
       });
     });
-    const items = this.boardItems(this.boardTab);
-    const list = box.createDiv({ cls: "bambu-board-list" });
-    if (!items.length) list.createDiv({ cls: "bambu-board-empty", text: t("boardEmpty") });
-    const limit = this.boardLimit || 15;
-    for (const it of items.slice(0, limit)) this.boardRow(list, it.file, it.fm);
-    if (items.length > limit) {
-      const more = box.createEl("button", { cls: "bambu-board-more", text: t("boardMore", { n: Math.min(15, items.length - limit) }) });
-      more.addEventListener("click", (e) => {
-        e.preventDefault();
-        this.boardLimit = limit + 15;
-        this.fillBoard(box);
-      });
+    // Search by name and sort by date, cost, time or grams.
+    const tools = box.createDiv({ cls: "bambu-board-tools" });
+    const search = tools.createEl("input", { cls: "bambu-board-search", attr: { type: "search", placeholder: t("boardSearch") } });
+    search.value = this.boardQuery || "";
+    const sort = tools.createEl("select", { cls: "dropdown bambu-board-sort" });
+    for (const [key, label] of [["date", t("sortDate")], ["cost-", t("sortCostDesc")], ["cost+", t("sortCostAsc")], ["time-", t("sortTimeDesc")], ["time+", t("sortTimeAsc")], ["grams-", t("sortGramsDesc")]]) {
+      const o = sort.createEl("option", { text: label });
+      o.value = key;
     }
+    sort.value = this.boardSort || "date";
+    const list = box.createDiv({ cls: "bambu-board-list" });
+    const moreBox = box.createDiv();
+    const draw = () => {
+      list.empty();
+      moreBox.empty();
+      const items = sortBoard(filterBoard(this.boardItems(this.boardTab), this.boardQuery), this.boardSort);
+      if (!items.length) list.createDiv({ cls: "bambu-board-empty", text: this.boardQuery ? t("boardNothingFound") : t("boardEmpty") });
+      const limit = this.boardLimit || 15;
+      for (const it of items.slice(0, limit)) this.boardRow(list, it.file, it.fm);
+      if (items.length > limit) {
+        const more = moreBox.createEl("button", { cls: "bambu-board-more", text: t("boardMore", { n: Math.min(15, items.length - limit) }) });
+        more.addEventListener("click", (e) => {
+          e.preventDefault();
+          this.boardLimit = limit + 15;
+          draw();
+        });
+      }
+    };
+    search.addEventListener("input", () => {
+      this.boardQuery = search.value;
+      this.boardLimit = 15;
+      draw();
+    });
+    sort.addEventListener("change", () => {
+      this.boardSort = sort.value;
+      this.boardLimit = 15;
+      draw();
+    });
+    draw();
   }
 
   boardRow(list, file, fm) {
@@ -2607,6 +2674,15 @@ class BambuPrintSync extends Plugin {
     }
     // A chip per spool, with its colour and grams; tap to change the spool
     const chips = body.createDiv({ cls: "bambu-row-chips" });
+    // Which printer made it, when the account has more than one: model and name.
+    const printer = String(fm.printer || "").trim();
+    if (printer && this.knownPrinters().length > 1) {
+      const model = ((st.printers || {})[printer] || {}).model;
+      const pc = chips.createSpan({ cls: "bambu-chip bambu-chip-printer", attr: { title: printer } });
+      const pi = pc.createSpan({ cls: "bambu-chip-icon" });
+      if (setIcon) setIcon(pi, "printer");
+      pc.createSpan({ text: model && model !== printer ? `${model} · ${printer}` : printer });
+    }
     const usage = parseUsage(fm.usage);
     for (const link of spoolLinks(fm)) {
       const name = linkTarget(link);
@@ -3433,4 +3509,4 @@ class BambuSettingTab extends PluginSettingTab {
 }
 
 module.exports = BambuPrintSync;
-module.exports._test = { num, modelEstimate, cloudColors, colorName, printStats, mainDevice, shouldYield, pageTitle, pageImage, imageExt, sniffImage, taskToRecord, matchSpool, whyNoSpool, autoSpools, parseUsage, parseFilaments, spoolUsage, normalizeName, cleanTitle, linkTarget, safeFileName, buildBase, parseModelUrl, computeCost, colorDistance, PRINTER_POWER, LOCALE_DEFAULTS };
+module.exports._test = { num, filterBoard, sortBoard, modelEstimate, cloudColors, colorName, printStats, mainDevice, shouldYield, pageTitle, pageImage, imageExt, sniffImage, taskToRecord, matchSpool, whyNoSpool, autoSpools, parseUsage, parseFilaments, spoolUsage, normalizeName, cleanTitle, linkTarget, safeFileName, buildBase, parseModelUrl, computeCost, colorDistance, PRINTER_POWER, LOCALE_DEFAULTS };

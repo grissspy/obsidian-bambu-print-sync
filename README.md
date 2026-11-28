@@ -17,13 +17,13 @@
 
 ---
 
-Keep your 3D printing log where the rest of your notes live. **Bambu Print Sync** turns every print into a note, pulls the real time, filament and result from the Bambu Lab cloud, links each print to its spool and works out what it cost, so a [Bases](https://help.obsidian.md/bases) board can show what is queued, what is printing and what you have spent.
+Keep your 3D printing log where the rest of your notes live. **Bambu Print Sync** turns every print into a note, pulls the real time, filament and result from the Bambu Lab cloud, links each print to its spool and works out what it cost, so the print dashboard can show what is queued, what is printing and what you have spent, with [Bases](https://help.obsidian.md/bases) tables for the history by month and the cost breakdown.
 
 ## Features
 
 | | |
 |---|---|
-| 🗂 **Print queue** | Plan prints as notes and see them on a board: tabs Planned → Printing → Done / Failed, compact rows with the picture, usage, cost and spools. Tap a spool to change it. The tables open from the “Tables” button above the board. |
+| 🗂 **Print queue** | Plan prints as notes and see them on a board: tabs Planned → Printing → Done / Failed, compact rows with the picture, usage, cost and spools, search by name and sorting by cost, time and weight. With several printers on the account, each row shows which one printed it. Tap a spool to change it. The tables open from the “Tables” button above the board. |
 | 📎 **Queue from a link** | Click **Add model** above the board, paste a MakerWorld, Printables, Thingiverse or Cults3D link, and a planned print with the model's picture appears in the queue. |
 | 💰 **Spending at a glance** | The print dashboard opens with tiles: spent in total, this month, last month and on failed prints, with print count, kilograms and hours. It always uses the full width of the pane, even with *Readable line length* on (a dashboard made before 0.9.5 needs `cssclasses: bambu-dashboard` in its properties). |
 | 🎨 **Spools by colour** | *New spool* shows the material and colour pairs your printer actually used, as colour tiles; pick one, or choose a material from the list and a colour with the colour picker. When adding a model you can pick the spool by colour too. |

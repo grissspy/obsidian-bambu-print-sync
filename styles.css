@@ -411,3 +411,51 @@
 .bambu-row-link {
   text-decoration: none;
 }
+
+.bambu-board-tools {
+  display: flex;
+  gap: var(--size-2-3);
+  margin-top: var(--size-2-3);
+}
+
+.bambu-board-search,
+.bambu-board-sort {
+  height: 36px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  box-shadow: none;
+}
+
+.bambu-board-search {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--size-4-3);
+}
+
+.bambu-board-search::placeholder {
+  color: var(--text-faint);
+}
+
+.bambu-board-sort {
+  flex: none;
+  max-width: 45%;
+  padding: 0 var(--size-4-8) 0 var(--size-4-3);
+}
+
+.bambu-chip-printer {
+  background: transparent;
+  border: 1px solid var(--background-modifier-border-hover);
+  color: var(--text-muted);
+}
+
+.bambu-chip-icon {
+  display: inline-flex;
+}
+
+.bambu-chip-icon svg {
+  width: 12px;
+  height: 12px;
+}

@@ -549,6 +549,35 @@ fixture = {
   assert.ok(/Серый · 180 [гg]/.test(boardText) && /Белый · 70 [гg]/.test(boardText), "a chip per spool with grams");
   assert.ok(boardText.includes("MakerWorld ↗"), "short model link");
   assert.ok(/(^|[^0-9])13 [мm]/.test(boardText) && !/11 [чh] 45/.test(boardText), "time");
+  // The printer is shown when the account has more than one.
+  files.get("3D/Prints/Opener.md").fm.printer = "Workshop P1S";
+  const printersBefore = plugin.settings.printers;
+  plugin.settings.printers = { "Workshop P1S": { model: "P1S" }, "Desk A1 mini": { model: "A1 mini" } };
+  const dash2 = el();
+  plugin.renderButtons(dash2);
+  assert.ok(dash2.all().includes("P1S · Workshop P1S"), "printer chip with its model");
+  plugin.settings.printers = printersBefore;
+  const knownBefore = plugin.knownPrinters;
+  plugin.knownPrinters = () => ["Workshop P1S"];
+  const dash3 = el();
+  plugin.renderButtons(dash3);
+  assert.ok(!dash3.all().includes("Workshop P1S"), "one printer: no chip");
+  plugin.knownPrinters = knownBefore;
+
+  // Search and sort
+  const { filterBoard, sortBoard } = Plugin._test;
+  const rows = [
+    { file: { basename: "a" }, fm: { bambu_title: "Cable clip", cost: 5, time_m: 40, grams: 10 } },
+    { file: { basename: "b" }, fm: { bambu_title: "Wave vase", cost: 190, time_h: 4, grams: 127 } },
+    { file: { basename: "c" }, fm: { bambu_title: "Desk hook" } },
+  ];
+  assert.deepEqual(filterBoard(rows, "vase").map((r) => r.file.basename), ["b"]);
+  assert.deepEqual(filterBoard(rows, "  ").length, 3);
+  assert.deepEqual(sortBoard(rows, "cost-").map((r) => r.file.basename), ["b", "a", "c"], "most expensive first, unpriced last");
+  assert.deepEqual(sortBoard(rows, "cost+").map((r) => r.file.basename), ["a", "b", "c"], "cheapest first, unpriced still last");
+  assert.deepEqual(sortBoard(rows, "time+").map((r) => r.file.basename), ["a", "b", "c"]);
+  assert.equal(sortBoard(rows, "date"), rows, "by date keeps the tab order");
+
   // Switching tabs
   board.kids[0].kids[2].click({ preventDefault() {} });
   assert.ok(!board.all().includes("Opener"), "another tab, other prints");
