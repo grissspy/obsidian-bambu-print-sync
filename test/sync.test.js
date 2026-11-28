@@ -26,8 +26,13 @@ let lastNoticeObj = null;
 // Minimal DOM for notices with buttons.
 function el(text = "") {
   const e = { text, kids: [] };
-  e.createDiv = (o = {}) => { const c = el(o.text); e.kids.push(c); return c; };
-  e.createEl = (tag, o = {}) => { const c = el(o.text); c.tag = tag; e.kids.push(c); return c; };
+  e.createDiv = (o = {}) => { const c = el(o.text); c.cls = o.cls; e.kids.push(c); return c; };
+  e.createEl = (tag, o = {}) => { const c = el(o.text); c.tag = tag; c.cls = o.cls; c.attr = o.attr; c.href = o.href; e.kids.push(c); return c; };
+  e.createSpan = (o = {}) => e.createEl("span", o);
+  e.empty = () => { e.kids = []; };
+  e.appendText = (x) => { e.text += x; };
+  e.style = {};
+  e.setAttr = () => {};
   e.addEventListener = (ev, fn) => { e.click = fn; };
   e.all = () => [e.text, ...e.kids.map((k) => k.all())].filter(Boolean).join(" ");
   e.buttons = () => [...(e.tag === "button" ? [e] : []), ...e.kids.flatMap((k) => k.buttons())];
@@ -266,11 +271,14 @@ fixture = {
   // An existing base under the old name is reused, not duplicated.
   add("3D/3D printing.base", {});
 
-  // The queue note holds the button block and the embedded base; creating it twice is harmless.
+  // The queue note holds the block (buttons and the board); creating it twice is harmless.
   const dash = await plugin.createDashboard(false);
-  assert.ok(files.get(dash).text.includes("```bambu-print-sync") && files.get(dash).text.includes(".base]]"), "queue note has buttons and the base");
+  assert.ok(files.get(dash).text.includes("```bambu-print-sync") && !files.get(dash).text.includes(".base]]"), "queue note has the block, the board is drawn by the plugin");
   assert.equal(await plugin.createDashboard(false), dash);
-  assert.ok(files.get(dash).text.includes("![[3D printing.base]]"), "dashboard embeds the existing base");
+  // A dashboard from an older version loses the embedded base once.
+  files.get(dash).text = "---\ncssclasses:\n  - bambu-dashboard\n---\n```bambu-print-sync\n```\n\n![[3D printing.base]]\n\nmy notes\n";
+  await plugin.upgradeDashboard();
+  assert.equal(files.get(dash).text, "---\ncssclasses:\n  - bambu-dashboard\n---\n```bambu-print-sync\n```\nmy notes\n".replace("```\nmy", "```\n\nmy"), "embedded base removed, the rest kept");
   assert.ok(files.get(dash).text.includes("bambu-dashboard"), "dashboard is marked for full width");
   assert.ok(!files.get(dash).text.includes("#Spools]]"), "spools stay a view of the base, not a second table");
   assert.ok(!files.has("3D/Print tracker.base"), "no second base");
@@ -511,6 +519,39 @@ fixture = {
   assert.equal(computeCost({ grams: 100, time_h: 1, usage: ["[[A]]: 60"] }, (l) => (l === "A" ? 2000 : 0), Object.assign({}, base, { defaultPriceKg: 1000 })).cost_filament, 160, "colour without spool at the default price");
   assert.equal(computeCost({ grams: 100, time_h: 1, spool: "[[A]]" }, () => 1000, base).cost_filament, 100);
   assert.equal(Plugin._test.num("1 990 ₽"), 1990);
+
+  /* ---------- cost follows grams and time ---------- */
+  Object.assign(plugin.settings, { defaultPriceKg: 1000, powerW: 0, kwhPrice: 0, printerPrice: 0, lifetimeH: 0, maintPerHour: 0 });
+  const openerFile = add("3D/Prints/Opener.md", { type: "print", status: ru.statusPrinting, grams: 273.4, time_h: 11, time_m: 45 });
+  await plugin.updateCost(openerFile, false);
+  assert.equal(files.get("3D/Prints/Opener.md").fm.cost, 273.4);
+  Object.assign(files.get("3D/Prints/Opener.md").fm, { status: ru.statusFailed, grams: 5.3, time_h: 0, time_m: 13 });
+  await plugin.updateCost(openerFile, false);
+  assert.equal(files.get("3D/Prints/Opener.md").fm.cost, 5.3, "a failed print is priced by what it really used, not the plan");
+  plugin.settings.defaultPriceKg = 2000;
+  await plugin.updateCost(openerFile, false);
+  assert.equal(files.get("3D/Prints/Opener.md").fm.cost, 5.3, "a finished print keeps its cost when prices change");
+  plugin.settings.defaultPriceKg = 1000;
+
+  /* ---------- board ---------- */
+  add("3D/Spools/PETG Grey.md", { type: "spool", material: "PETG", color: "Серый", color_hex: "8E9089", spool_status: ru.spoolOpen });
+  add("3D/Spools/PETG White.md", { type: "spool", material: "PETG", color: "Белый", color_hex: "FFFFFF", spool_status: ru.spoolOpen });
+  Object.assign(files.get("3D/Prints/Opener.md").fm, { status: ru.statusPrinting, model_url: "https://makerworld.com/models/1", model_site: "MakerWorld",
+    spool: "[[PETG Grey]]", usage: ["[[PETG Grey]]: 180", "[[PETG White]]: 70"] });
+  const dashEl = el();
+  plugin.boardTab = undefined;
+  plugin.renderButtons(dashEl);
+  const board = dashEl.kids.find((k) => k.cls === "bambu-board");
+  const tabsText = board.kids[0].all();
+  assert.ok(tabsText.includes(ru.statusPrinting) && tabsText.includes(ru.statusPlanned), "a tab per status");
+  const boardText = board.all();
+  assert.ok(boardText.includes("Opener"), "running print shown first");
+  assert.ok(/Серый · 180 [гg]/.test(boardText) && /Белый · 70 [гg]/.test(boardText), "a chip per spool with grams");
+  assert.ok(boardText.includes("MakerWorld ↗"), "short model link");
+  assert.ok(/(^|[^0-9])13 [мm]/.test(boardText) && !/11 [чh] 45/.test(boardText), "time");
+  // Switching tabs
+  board.kids[0].kids[2].click({ preventDefault() {} });
+  assert.ok(!board.all().includes("Opener"), "another tab, other prints");
 
   /* ---------- several printers ---------- */
   assert.equal(plugin.settings.printers["Desk A1 mini"].model, "A1 mini", "printers and models learnt during the sync");

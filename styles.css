@@ -254,3 +254,172 @@
   --metadata-display-editing: none;
   --metadata-display-reading: none;
 }
+
+/* ---------- board on the dashboard: a tab per status, compact rows ---------- */
+.bambu-board {
+  margin-top: var(--size-4-4);
+}
+
+.bambu-board-tabs {
+  display: flex;
+  gap: var(--size-2-2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: var(--size-2-2);
+}
+
+.bambu-board-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.bambu-board-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  border-radius: 999px;
+  padding: var(--size-2-2) var(--size-4-3);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  box-shadow: none;
+  font-size: var(--font-ui-small);
+}
+
+.bambu-board-tab.is-active {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.bambu-board-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.bambu-board-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-3);
+  margin-top: var(--size-2-3);
+}
+
+.bambu-board-empty {
+  color: var(--text-faint);
+  padding: var(--size-4-4) 0;
+  text-align: center;
+}
+
+.bambu-row {
+  display: flex;
+  gap: var(--size-4-3);
+  align-items: flex-start;
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  background: var(--background-primary);
+}
+
+.bambu-row-pic {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.bambu-row-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bambu-row-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-1);
+}
+
+.bambu-row-title {
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.bambu-row-meta {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.bambu-row-cost {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+}
+
+.bambu-row-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-2-2);
+  margin-top: var(--size-2-1);
+}
+
+.bambu-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  height: auto;
+  padding: 2px var(--size-4-2);
+  border-radius: 999px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  box-shadow: none;
+  font-size: var(--font-ui-smaller);
+}
+
+.bambu-chip-empty {
+  color: var(--text-faint);
+  border: 1px dashed var(--background-modifier-border-hover);
+  background: transparent;
+}
+
+.bambu-chip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border-hover);
+}
+
+.bambu-row-link {
+  font-size: var(--font-ui-smaller);
+  align-self: flex-start;
+}
+
+.bambu-board-more {
+  width: 100%;
+  margin-top: var(--size-4-2);
+}
+
+.bambu-board-tables {
+  margin-left: auto;
+  padding: var(--size-2-2) var(--size-4-2);
+  background: transparent;
+  border: 1px solid var(--background-modifier-border-hover);
+}
+
+.bambu-board-tables svg {
+  width: 16px;
+  height: 16px;
+}
+
+.bambu-row-link {
+  text-decoration: none;
+}

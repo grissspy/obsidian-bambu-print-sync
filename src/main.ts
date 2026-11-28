@@ -41,6 +41,11 @@ const STRINGS = {
     cmdNewPrint: "New print note",
     cmdNewSpool: "New spool note",
     cmdAttachSpools: "Link spools to prints without one",
+    btnTables: "Tables",
+    boardEmpty: "Nothing here yet",
+    boardMore: "Show {n} more",
+    boardNoSpool: "+ spool",
+    boardModel: "Model",
     attached: "spools linked: {n}",
     whyNoFilament: "the Bambu cloud sent no filament for this print (external spool?): choose the spool by hand",
     whyNoMaterial: "no spool of {f}: add one with “New spool”",
@@ -251,6 +256,11 @@ const STRINGS = {
     cmdNewPrint: "Новая печать",
     cmdNewSpool: "Новая катушка",
     cmdAttachSpools: "Привязать катушки к печатям без катушки",
+    btnTables: "Таблицы",
+    boardEmpty: "Здесь пока пусто",
+    boardMore: "Показать ещё {n}",
+    boardNoSpool: "+ катушка",
+    boardModel: "Модель",
     attached: "привязано катушек: {n}",
     whyNoFilament: "облако Bambu не прислало пластик для этой печати (внешняя катушка?): выбери катушку вручную",
     whyNoMaterial: "нет катушки {f}: добавь её через «Новая катушка»",
@@ -1462,6 +1472,7 @@ class BambuPrintSync extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.addSpoolAction();
       this.upgradeBase().catch((e) => console.debug("[bambu-print-sync] base", e));
+      this.upgradeDashboard().catch((e) => console.debug("[bambu-print-sync] dashboard", e));
     });
 
     this.registerEvent(
@@ -2399,7 +2410,7 @@ class BambuPrintSync extends Plugin {
 
   onNoteChanged(file) {
     // Spending tiles update on every device, including secondary ones.
-    if (this.isPrint(file)) this.refreshStats();
+    if (this.isPrint(file) || this.isSpool(file)) this.refreshStats();
     if (!this.isPrimary()) return;
     const targets = this.isPrint(file)
       ? [file]
@@ -2424,11 +2435,15 @@ class BambuPrintSync extends Plugin {
     const final = [st.statusDone, st.statusFailed].includes(fm.status);
     const c = computeCost(fm, (link) => this.spoolPricePerKg(link, file.path), this.costSettings(fm.printer));
     if (!c) return false;
-    // A finished print keeps its cost (prices change later), unless it had no filament cost yet
-    // and now has one: a spool was linked or got its price.
-    if (!force && final && num(fm.cost) > 0 && !(num(fm.cost_filament) === 0 && c.cost_filament > 0)) return false;
-    if (Object.keys(c).every((k) => num(fm[k]) === c[k] && fm[k] !== undefined)) return false;
-    await this.app.fileManager.processFrontMatter(file, (f) => Object.assign(f, c));
+    // What the cost was worked out for: grams, minutes and spools. When any of them changes
+    // (a failed print's grams replace the plan, a spool is linked), the cost is worked out again.
+    const basis = `${round2(num(fm.grams))} g · ${Math.round(num(fm.time_h) * 60 + num(fm.time_m))} min · ${spoolLinks(fm).join(" ")}`;
+    // Otherwise a finished print keeps its cost when prices change later, unless it had no filament
+    // cost yet and now has one (a spool or the default price got a price).
+    const sameBasis = fm.cost_for === basis;
+    if (!force && final && num(fm.cost) > 0 && sameBasis && !(num(fm.cost_filament) === 0 && c.cost_filament > 0)) return false;
+    if (sameBasis && Object.keys(c).every((k) => num(fm[k]) === c[k] && fm[k] !== undefined)) return false;
+    await this.app.fileManager.processFrontMatter(file, (f) => Object.assign(f, c, { cost_for: basis }));
     return true;
   }
 
@@ -2498,6 +2513,145 @@ class BambuPrintSync extends Plugin {
     btn("refresh-cw", t("btnSync"), false, () => this.sync());
     btn("file-plus", t("btnNewPrint"), false, () => this.newNote("print"));
     btn("disc-3", t("btnNewSpool"), false, () => this.newNote("spool"));
+    const board = el.createDiv({ cls: "bambu-board" });
+    this.boards = (this.boards || []).filter((b) => b.isConnected !== false);
+    this.boards.push(board);
+    this.fillBoard(board);
+  }
+
+  /** The base with the tables (all prints, by month, cost, spools). */
+  async openBase() {
+    const path = await this.createBase(true);
+    const file = path && this.app.vault.getAbstractFileByPath(path);
+    if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
+  }
+
+  /** Prints of one status for the board, in the order they are worked through. */
+  boardItems(status) {
+    const st = this.settings;
+    const items = this.filesIn(st.printsFolder)
+      .map((file) => ({ file, fm: this.fm(file) }))
+      .filter((x) => x.fm.type === "print" && (x.fm.status || st.statusPlanned) === status);
+    const when = (x) => String(x.fm.printed || x.fm.created || "");
+    // The queue: oldest first, like a queue. Everything else: newest first.
+    items.sort((a, b) => (status === st.statusPlanned ? when(a).localeCompare(when(b)) : when(b).localeCompare(when(a))) || a.file.basename.localeCompare(b.file.basename));
+    return items;
+  }
+
+  /**
+   * The board: a tab per status with its count, then compact rows (picture, title,
+   * grams · time · cost, a chip per spool, the model link). Long lists show 15 at a time.
+   */
+  fillBoard(box) {
+    const st = this.settings;
+    const statuses = [st.statusPlanned, st.statusPrinting, st.statusDone, st.statusFailed];
+    const counts = statuses.map((x) => this.boardItems(x).length);
+    if (!statuses.includes(this.boardTab)) this.boardTab = counts[1] ? st.statusPrinting : st.statusPlanned;
+    box.empty();
+    const tabs = box.createDiv({ cls: "bambu-board-tabs" });
+    statuses.forEach((status, i) => {
+      const b = tabs.createEl("button", { cls: "bambu-board-tab" + (status === this.boardTab ? " is-active" : "") });
+      b.createSpan({ text: status });
+      b.createSpan({ cls: "bambu-board-count", text: String(counts[i]) });
+      b.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.boardTab = status;
+        this.boardLimit = 15;
+        this.fillBoard(box);
+      });
+    });
+    // The tables (all prints, by month, cost, spools) live in the base.
+    const tables = tabs.createEl("button", { cls: "bambu-board-tab bambu-board-tables", attr: { "aria-label": t("btnTables") } });
+    const ti = tables.createSpan();
+    if (setIcon) setIcon(ti, "table");
+    tables.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.openBase();
+    });
+    const items = this.boardItems(this.boardTab);
+    const list = box.createDiv({ cls: "bambu-board-list" });
+    if (!items.length) list.createDiv({ cls: "bambu-board-empty", text: t("boardEmpty") });
+    const limit = this.boardLimit || 15;
+    for (const it of items.slice(0, limit)) this.boardRow(list, it.file, it.fm);
+    if (items.length > limit) {
+      const more = box.createEl("button", { cls: "bambu-board-more", text: t("boardMore", { n: Math.min(15, items.length - limit) }) });
+      more.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.boardLimit = limit + 15;
+        this.fillBoard(box);
+      });
+    }
+  }
+
+  boardRow(list, file, fm) {
+    const st = this.settings;
+    const row = list.createDiv({ cls: "bambu-row" });
+    const open = (e) => {
+      e.preventDefault();
+      this.app.workspace.getLeaf(false).openFile(file);
+    };
+    // Picture
+    const pic = row.createDiv({ cls: "bambu-row-pic" });
+    const src = this.coverSrc(file, fm);
+    if (src) pic.createEl("img", { attr: { src, alt: "", loading: "lazy" } });
+    else if (setIcon) setIcon(pic, "box");
+    pic.addEventListener("click", open);
+    const body = row.createDiv({ cls: "bambu-row-body" });
+    const title = body.createDiv({ cls: "bambu-row-title", text: fm.bambu_title || fm.title || file.basename });
+    title.addEventListener("click", open);
+    // grams · time · cost
+    const parts = [];
+    const g = num(fm.grams);
+    const loc = LANG === "ru" ? "ru-RU" : "en-US";
+    if (g) parts.push(`${fm.estimate ? "≈ " : ""}${(Math.round(g * 10) / 10).toLocaleString(loc)} ${LANG === "ru" ? "г" : "g"}`);
+    const mins = Math.round(num(fm.time_h) * 60 + num(fm.time_m));
+    const [uh, um] = LANG === "ru" ? ["ч", "м"] : ["h", "m"];
+    if (mins) parts.push(mins < 60 ? `${mins} ${um}` : mins % 60 ? `${Math.floor(mins / 60)} ${uh} ${mins % 60} ${um}` : `${mins / 60} ${uh}`);
+    const meta = body.createDiv({ cls: "bambu-row-meta", text: parts.join(" · ") });
+    if (num(fm.cost) > 0) {
+      if (parts.length) meta.appendText(" · ");
+      meta.createSpan({ cls: "bambu-row-cost", text: money(fm.cost, st) });
+    }
+    // A chip per spool, with its colour and grams; tap to change the spool
+    const chips = body.createDiv({ cls: "bambu-row-chips" });
+    const usage = parseUsage(fm.usage);
+    for (const link of spoolLinks(fm)) {
+      const name = linkTarget(link);
+      const sf = this.app.metadataCache.getFirstLinkpathDest(name, file.path);
+      const sfm = sf ? this.fm(sf) : {};
+      const chip = chips.createEl("button", { cls: "bambu-chip" });
+      const dot = chip.createSpan({ cls: "bambu-chip-dot" });
+      const hex = hex6(sfm.color_hex);
+      if (/^[0-9A-F]{6}$/.test(hex)) dot.style.background = `#${hex}`;
+      const u = usage.find((x) => x.link === name);
+      chip.createSpan({ text: (sfm.color || name) + (u && usage.length > 1 ? ` · ${Math.round(u.grams)} ${LANG === "ru" ? "г" : "g"}` : "") });
+      chip.addEventListener("click", (e) => {
+        e.preventDefault();
+        new SpoolPickModal(this.app, this, file).open();
+      });
+    }
+    if (!spoolLinks(fm).length) {
+      const add = chips.createEl("button", { cls: "bambu-chip bambu-chip-empty", text: t("boardNoSpool") });
+      add.addEventListener("click", (e) => {
+        e.preventDefault();
+        new SpoolPickModal(this.app, this, file).open();
+      });
+    }
+    // Model link, short
+    if (/^https?:\/\//.test(String(fm.model_url || ""))) {
+      const a = body.createEl("a", { cls: "bambu-row-link", text: `${fm.model_site || t("boardModel")} ↗`, href: String(fm.model_url) });
+      a.setAttr && a.setAttr("target", "_blank");
+    }
+  }
+
+  /** Picture of a print for the board: a vault image from `cover`, or its web address. */
+  coverSrc(file, fm) {
+    const c = String(fm.cover || "").trim();
+    if (!c) return "";
+    if (/^https?:\/\//.test(c)) return c;
+    const target = linkTarget(c) || c;
+    const img = this.app.metadataCache.getFirstLinkpathDest(target, file.path);
+    return img && this.app.vault.getResourcePath ? this.app.vault.getResourcePath(img) : "";
   }
 
   fillStats(box) {
@@ -2527,6 +2681,8 @@ class BambuPrintSync extends Plugin {
     this.statsTimer = window.setTimeout(() => {
       this.statBoxes = this.statBoxes.filter((b) => b.isConnected !== false);
       for (const b of this.statBoxes) this.fillStats(b);
+      this.boards = (this.boards || []).filter((b) => b.isConnected !== false);
+      for (const b of this.boards) this.fillBoard(b);
     }, 800);
   }
 
@@ -2539,7 +2695,7 @@ class BambuPrintSync extends Plugin {
     if (!file) {
       const baseName = basePath.split("/").pop();
       // cssclasses: the dashboard gets the full pane width (styles.css), even with readable line length on.
-      file = await this.app.vault.create(path, "---\ncssclasses:\n  - bambu-dashboard\n---\n```bambu-print-sync\n```\n\n![[" + baseName + "]]\n");
+      file = await this.app.vault.create(path, "---\ncssclasses:\n  - bambu-dashboard\n---\n```bambu-print-sync\n```\n");
       new Notice(t("dashboardCreated", { path }));
     }
     if (open && file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
@@ -2553,6 +2709,16 @@ class BambuPrintSync extends Plugin {
     const path = await this.createDashboard(false);
     const file = path && this.app.vault.getAbstractFileByPath(path);
     if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
+  }
+
+  /** The board is drawn by the plugin now: drop the embedded base from older dashboards. */
+  async upgradeDashboard() {
+    if (!this.isPrimary()) return;
+    const file = this.app.vault.getAbstractFileByPath(normalizePath(`${this.rootFolder()}/${t("dashboardName")}.md`));
+    if (!(file instanceof TFile)) return;
+    const text = await this.app.vault.read(file);
+    const next = text.replace(/(```bambu-print-sync\n```\n)\n?!\[\[[^\]]+\.base\]\]\n?/, "$1");
+    if (next !== text) await this.app.vault.modify(file, next);
   }
 
   /** Older bases show one spool per print: switch them to the `spools` list. */
