@@ -169,6 +169,8 @@ const STRINGS = {
     regionChina: "China (bambulab.cn), experimental",
     printer: "Printer",
     printerDesc: "Empty means every printer on the account.",
+    printerOnly: "Only {name}{model}. Empty means every printer on the account.",
+    printerOnlyId: "Only the printer with this ID. Empty means every printer on the account. Find printers shows its name.",
     filterWarn: "Bambu: only “{name}” is synced, but the account has {n} printers. Clear “Printer” in the settings to sync them all.",
     hPrinters: "Printers",
     printersDesc: "Model (sets the power), price and lifetime in hours for each printer. Empty fields use the values above.",
@@ -401,6 +403,8 @@ const STRINGS = {
     regionChina: "Китай (bambulab.cn), экспериментально",
     printer: "Принтер",
     printerDesc: "Пусто — все принтеры аккаунта.",
+    printerOnly: "Только {name}{model}. Пусто — все принтеры аккаунта.",
+    printerOnlyId: "Только принтер с этим ID. Пусто — все принтеры аккаунта. «Найти принтеры» покажет его имя.",
     filterWarn: "Bambu: синхронизируется только «{name}», а в аккаунте принтеров: {n}. Очисти поле «Принтер» в настройках, чтобы получать все.",
     hPrinters: "Принтеры",
     printersDesc: "Модель (задаёт мощность), цена и ресурс в часах для каждого принтера. Пустые поля берутся из общих значений выше.",
@@ -3534,13 +3538,23 @@ class BambuSettingTab extends PluginSettingTab {
         })
     );
 
-    new Setting(containerEl)
+    // The field holds the printer's serial number (its cloud ID); say which printer that is by name.
+    const printerDesc = () => {
+      if (!s.deviceId) return t("printerDesc");
+      const printers = s.printers && typeof s.printers === "object" ? s.printers : {};
+      const name = Object.keys(printers).find((n) => printers[n] && printers[n].id === s.deviceId);
+      if (!name) return t("printerOnlyId");
+      const model = printers[name].model;
+      return t("printerOnly", { name, model: model ? ` (${model})` : "" });
+    };
+    const printerRow = new Setting(containerEl)
       .setName(t("printer"))
-      .setDesc(t("printerDesc"))
+      .setDesc(printerDesc())
       .addText((c) =>
         c.setPlaceholder(t("printerId")).setValue(s.deviceId).onChange(async (v) => {
           s.deviceId = v.trim();
           await save();
+          printerRow.setDesc(printerDesc());
         })
       )
       .addButton((b) =>
