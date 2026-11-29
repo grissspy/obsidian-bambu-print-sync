@@ -217,8 +217,10 @@
   color: var(--text-success);
 }
 
-/* The colour picker is a swatch, not a full-width bar. */
-.bambu-spool-modal input[type="color"] {
+/* The colour picker is a swatch, not a full-width bar. On phones Obsidian stretches every
+   input in a modal setting (.is-phone .modal .setting-item-control input), so be more specific. */
+.bambu-spool-modal input[type="color"],
+.modal.bambu-spool-modal .setting-item-control input[type="color"] {
   flex: none;
   width: 44px;
   height: 44px;
