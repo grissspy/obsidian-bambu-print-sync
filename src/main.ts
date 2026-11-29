@@ -66,6 +66,7 @@ const STRINGS = {
     sbNever: "Bambu: not synced yet",
     sbSyncing: "Bambu: syncing…",
     sbAt: "Bambu: {time}",
+    sbMain: "Bambu: {time} · {device}",
     needLogin: "Bambu: log in first (plugin settings).",
     authErr: "The Bambu cloud rejected the token. Log in again in the plugin settings.",
     httpErr: "The Bambu cloud answered {status}: {msg}",
@@ -297,6 +298,7 @@ const STRINGS = {
     sbNever: "Bambu: ещё не синхронизировано",
     sbSyncing: "Bambu: синхронизация…",
     sbAt: "Bambu: {time}",
+    sbMain: "Bambu: {time} · {device}",
     needLogin: "Bambu: сначала войди в аккаунт (настройки плагина).",
     authErr: "Облако Bambu не приняло токен. Войди заново в настройках плагина.",
     httpErr: "Облако Bambu ответило {status}: {msg}",
@@ -1521,6 +1523,13 @@ class BambuPrintSync extends Plugin {
 
     this.costTimers = new Map();
     this.registerEvent(this.app.metadataCache.on("changed", (file) => this.onNoteChanged(file)));
+    // The main device's note arrives through the vault sync: keep the status bar current.
+    this.registerEvent(
+      this.app.metadataCache.on("changed", (file) => {
+        if (file.path.startsWith(this.devicesFolder() + "/")) this.updateStatusBar();
+      })
+    );
+    this.app.workspace.onLayoutReady(() => this.updateStatusBar());
     // Change the spool of a print from its note: the ⋮ menu and a button in the note's top bar.
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
@@ -1583,10 +1592,18 @@ class BambuPrintSync extends Plugin {
 
   updateStatusBar() {
     if (!this.statusEl) return;
+    const when = (ms) => {
+      const d = new Date(ms);
+      return `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+    // A secondary device does not import: show when the main device last did, from its device note.
+    if (!this.isPrimary()) {
+      const main = mainDevice(this.readDevices().filter((d) => d.id !== this.deviceId()));
+      if (main && main.lastSync) return this.statusEl.setText(t("sbMain", { time: when(main.lastSync), device: main.name }));
+    }
     if (!this.settings.token) return this.statusEl.setText(t("sbNoLogin"));
     if (!this.settings.lastSync) return this.statusEl.setText(t("sbNever"));
-    const d = new Date(this.settings.lastSync);
-    this.statusEl.setText(t("sbAt", { time: `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}` }));
+    this.statusEl.setText(t("sbAt", { time: when(this.settings.lastSync) }));
   }
 
   /* ---------- API ---------- */

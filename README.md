@@ -88,7 +88,7 @@ Your notes stay plain Markdown with properties. The plugin only reads and writes
 4. Set **Import prints since** to today if you do not want your whole history, and fill in the **Print cost** section (see below).
 5. Queue a model with the **Add model** button on the dashboard (or the ➕ icon in the ribbon) and paste its link.
 6. Add your spools with the **New spool** button: pick a colour your printer has used (or a material and any colour), then fill in the brand, weight and price.
-7. Click the printer icon in the ribbon, or wait for the automatic sync. The status bar shows when the last sync ran.
+7. Click the printer icon in the ribbon, or wait for the automatic sync. The status bar shows when the last sync ran (on a secondary device: when the main one last synced, and its name).
 
 ### Commands
 

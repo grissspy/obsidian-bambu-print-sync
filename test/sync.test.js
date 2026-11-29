@@ -682,6 +682,15 @@ fixture = {
   assert.equal(notices.length, before, "no warning while the main device syncs");
   assert.equal(devNotes().length, 2, "B wrote its own note");
 
+  // The secondary device's status bar shows when the main device last synced, not its own old time.
+  phone.settings.lastSync = Date.parse("2026-11-01T10:00:00Z");
+  phone.statusEl = { setText(x) { this.text = x; } };
+  phone.updateStatusBar();
+  assert.ok(/Mac$/.test(phone.statusEl.text), "names the main device: " + phone.statusEl.text);
+  const mainAt = new Date(Date.parse(devFm(aNote).last_sync));
+  assert.ok(phone.statusEl.text.includes(String(mainAt.getDate()).padStart(2, "0") + "." + String(mainAt.getMonth() + 1).padStart(2, "0")), phone.statusEl.text);
+  phone.settings.lastSync = 0;
+
   // Taking over while A is active asks first; cancelling changes nothing.
   let claim = phone.claimMain(true);
   await new Promise((r) => setTimeout(r, 0));
