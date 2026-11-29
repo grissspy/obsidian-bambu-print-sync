@@ -547,6 +547,15 @@ fixture = {
   assert.equal(await plugin.updateCost(kept, true), false);
   assert.equal(files.get("3D/Prints/Kept.md").fm.cost, 150, "cost kept when the spool note is gone");
 
+  // A spool per colour chosen by hand.
+  const multiFile = add("3D/Prints/Multi.md", { type: "print", status: ru.statusDone, grams: 70, spool_auto: "[[X]]", spool: "[[X]]" });
+  await plugin.setUsage(multiFile, [{ name: "PETG White", grams: 50 }, { name: "", grams: 5 }, { name: "PETG Grey", grams: 15 }, { name: "PETG White", grams: 1 }]);
+  const mfm = files.get("3D/Prints/Multi.md").fm;
+  assert.equal(mfm.spool, "[[PETG White]]");
+  assert.deepEqual(mfm.usage, ["[[PETG White]]: 51", "[[PETG Grey]]: 15"], "grams per spool, a colour without a spool left out");
+  assert.deepEqual(mfm.spools, ["[[PETG White]]", "[[PETG Grey]]"]);
+  assert.equal(mfm.spool_auto, undefined, "chosen by hand: the sync leaves it");
+
   /* ---------- board ---------- */
   add("3D/Spools/PETG Grey.md", { type: "spool", material: "PETG", color: "Серый", color_hex: "8E9089", spool_status: ru.spoolOpen });
   add("3D/Spools/PETG White.md", { type: "spool", material: "PETG", color: "Белый", color_hex: "FFFFFF", spool_status: ru.spoolOpen });

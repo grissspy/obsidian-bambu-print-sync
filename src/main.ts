@@ -95,6 +95,13 @@ const STRINGS = {
     pickSpoolNone: "No open spools yet. Add one with “New spool”.",
     cmdPickSpool: "Choose the spool for this print",
     pickSpoolTitle: "Spool for this print",
+    pickNoFilament: "The cloud sent no filament for this print",
+    pickFits: "Match the filament",
+    pickOthers: "Other spools",
+    pickAll: "Spools",
+    pickNoSpool: "No spool",
+    pickPerColour: "Tap a colour, then its spool",
+    pickDone: "Done",
     spoolSet: "Bambu: spool “{name}” set",
     notAPrint: "Bambu: open a print note first.",
     btnNewSpool: "New spool",
@@ -318,7 +325,14 @@ const STRINGS = {
     pickSpool: "Катушка (необязательно)",
     pickSpoolNone: "Открытых катушек пока нет. Добавь кнопкой «Новая катушка».",
     cmdPickSpool: "Выбрать катушку для этой печати",
-    pickSpoolTitle: "Катушка для этой печати",
+    pickSpoolTitle: "Катушка для печати",
+    pickNoFilament: "Облако не прислало пластик для этой печати",
+    pickFits: "Подходят по пластику",
+    pickOthers: "Остальные катушки",
+    pickAll: "Катушки",
+    pickNoSpool: "Без катушки",
+    pickPerColour: "Выбери цвет, потом его катушку",
+    pickDone: "Готово",
     spoolSet: "Bambu: катушка «{name}» выбрана",
     notAPrint: "Bambu: сначала открой заметку печати.",
     btnNewSpool: "Новая катушка",
@@ -973,10 +987,10 @@ function colorName(hex, lang) {
   let bestD = Infinity;
   for (const c of COLOR_NAMES) {
     const [R, G, B] = rgb(c[0]);
-    // Weighted RGB distance: close enough to how people name colours.
-    let d = 2 * (r - R) ** 2 + 4 * (g - G) ** 2 + 3 * (b - B) ** 2;
+    // How far apart they look (the same measure spools are matched with).
+    let d = colorDistance(h, c[0]);
     // A visibly tinted colour is not grey or silver, however close its brightness.
-    if (Math.max(r, g, b) - Math.min(r, g, b) > 30 && Math.max(R, G, B) - Math.min(R, G, B) < 10) d += 20000;
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 30 && Math.max(R, G, B) - Math.min(R, G, B) < 10) d += 100;
     if (d < bestD) {
       bestD = d;
       best = c;
@@ -2343,6 +2357,29 @@ class BambuPrintSync extends Plugin {
     if (spoolName) new Notice(t("spoolSet", { name: spoolName }));
   }
 
+  /**
+   * Spools chosen by hand for a multi-colour print: [{ name, grams }] (one per colour, name ""
+   * for a colour left without a spool). The most used spool goes into `spool`.
+   */
+  async setUsage(file, parts) {
+    const byName = new Map();
+    for (const p of parts) if (p.name && p.grams > 0) byName.set(p.name, (byName.get(p.name) || 0) + p.grams);
+    const list = [...byName.entries()].sort((a, b) => b[1] - a[1]);
+    await this.app.fileManager.processFrontMatter(file, (fm) => {
+      delete fm.spool_auto;
+      if (!list.length) {
+        fm.spool = "";
+        delete fm.usage;
+        delete fm.spools;
+        return;
+      }
+      fm.spool = `[[${list[0][0]}]]`;
+      fm.usage = list.map(([n, g]) => `[[${n}]]: ${Math.round(g * 10) / 10}`);
+      fm.spools = list.map(([n]) => `[[${n}]]`);
+    });
+    if (this.isPrimary()) await this.updateCost(file, true);
+  }
+
   /* ---------- model links ---------- */
 
   onPaste(evt, editor) {
@@ -3054,14 +3091,120 @@ class SpoolPickModal extends Modal {
     this.file = file;
   }
 
+  /**
+   * The print's name and filament on top, then one row per spool: those that fit first,
+   * a tick on the chosen one. A multi-colour print gets a spool per colour: tap a colour
+   * on top, then its spool, then "Done". "No spool" and "New spool" at the bottom.
+   */
   onOpen() {
-    const { contentEl } = this;
-    this.setTitle ? this.setTitle(t("pickSpoolTitle")) : contentEl.createEl("h3", { text: t("pickSpoolTitle") });
-    const current = linkTarget(this.plugin.fm(this.file).spool);
-    renderSpoolChips(contentEl, this.plugin, current, async (name) => {
-      await this.plugin.setSpool(this.file, name);
-      if (name) this.close();
+    const { plugin } = this;
+    const st = plugin.settings;
+    this.modalEl.addClass("bambu-pick-modal");
+    this.setTitle ? this.setTitle(t("pickSpoolTitle")) : this.contentEl.createEl("h3", { text: t("pickSpoolTitle") });
+    const fm = plugin.fm(this.file);
+    this.filaments = parseFilaments(fm.filaments).filter((f) => f.grams > 0);
+    this.multi = this.filaments.length > 1;
+    // What each colour has now: the linked spool that fits it best.
+    const linked = new Set(spoolLinks(fm).map(linkTarget));
+    const mine = plugin.spoolList().filter((sp) => linked.has(sp.name));
+    this.assign = this.filaments.map((f) => {
+      const sp = matchSpool(f, mine.map((x) => Object.assign({}, x, { status: st.spoolOpen })), st, "");
+      return sp ? sp.name : "";
     });
+    this.current = linked;
+    this.sel = Math.max(0, this.assign.findIndex((a) => !a));
+    if (this.assign.every(Boolean)) this.sel = 0;
+    this.draw();
+  }
+
+  draw() {
+    const { contentEl, plugin } = this;
+    contentEl.empty();
+    const fm = plugin.fm(this.file);
+    const g = (x) => `${(Math.round(x * 10) / 10).toLocaleString(LANG === "ru" ? "ru-RU" : "en-US")} ${LANG === "ru" ? "г" : "g"}`;
+    const head = contentEl.createDiv({ cls: "bambu-pick-head" });
+    head.createDiv({ cls: "bambu-pick-print", text: fm.bambu_title || fm.title || this.file.basename });
+    if (this.multi) head.createDiv({ cls: "bambu-pick-hint", text: t("pickPerColour") });
+    this.filaments.forEach((f, i) => {
+      const line = head.createEl(this.multi ? "button" : "div", { cls: "bambu-pick-filament" + (this.multi ? " is-choice" : "") + (this.multi && i === this.sel ? " is-active" : "") });
+      swatch(line, f.color);
+      line.createSpan({ cls: "bambu-pick-filament-name", text: `${f.type} · ${colorName(f.color, LANG) || "#" + f.color} · ${g(f.grams)}` });
+      if (this.multi) {
+        line.createSpan({ cls: "bambu-pick-assigned", text: this.assign[i] || "—" });
+        line.addEventListener("click", (e) => {
+          e.preventDefault();
+          this.sel = i;
+          this.draw();
+        });
+      }
+    });
+    if (!this.filaments.length) head.createDiv({ cls: "bambu-pick-filament is-muted", text: t("pickNoFilament") });
+
+    const target = this.multi ? [this.filaments[this.sel]] : this.filaments;
+    const chosen = this.multi ? new Set([this.assign[this.sel]].filter(Boolean)) : this.current;
+    const spools = plugin.openSpools();
+    const first = (x) => String(x || "").toLowerCase().split(/\s+/)[0];
+    const fits = (sp) => target.some((f) => first(sp.material) === first(f.type) && colorDistance(sp.colorHex, f.color) <= COLOR_CLOSE);
+    const good = spools.filter(fits);
+    const rest = spools.filter((sp) => !fits(sp));
+    const list = contentEl.createDiv({ cls: "bambu-pick-list" });
+    const section = (title, items) => {
+      if (!items.length) return;
+      if (this.filaments.length) list.createDiv({ cls: "bambu-pick-section", text: title });
+      for (const sp of items) {
+        const row = list.createEl("button", { cls: "bambu-pick-row" + (chosen.has(sp.name) ? " is-active" : "") });
+        swatch(row, sp.colorHex);
+        const txt = row.createDiv({ cls: "bambu-pick-text" });
+        txt.createDiv({ cls: "bambu-pick-name", text: sp.name });
+        // Material only when the name does not already say it; the printer a spool is tied to.
+        const hasMaterial = sp.material && String(sp.name).toLowerCase().includes(String(sp.material).toLowerCase());
+        const sub = [hasMaterial ? "" : sp.material, sp.printer].filter(Boolean).join(" · ");
+        if (sub) txt.createDiv({ cls: "bambu-pick-sub", text: sub });
+        const tick = row.createSpan({ cls: "bambu-pick-tick" });
+        if (chosen.has(sp.name) && setIcon) setIcon(tick, "check");
+        row.addEventListener("click", async (e) => {
+          e.preventDefault();
+          if (!this.multi) {
+            await plugin.setSpool(this.file, sp.name);
+            this.close();
+            return;
+          }
+          // This colour gets the spool; go on to the next colour without one.
+          this.assign[this.sel] = this.assign[this.sel] === sp.name ? "" : sp.name;
+          const next = this.assign.findIndex((a, i) => !a && i !== this.sel);
+          if (this.assign[this.sel] && next >= 0) this.sel = next;
+          this.draw();
+        });
+      }
+    };
+    if (!spools.length) list.createDiv({ cls: "bambu-pick-empty", text: t("pickSpoolNone") });
+    section(t("pickFits"), good);
+    section(good.length ? t("pickOthers") : t("pickAll"), rest);
+
+    const foot = contentEl.createDiv({ cls: "bambu-pick-foot" });
+    const any = this.multi ? this.assign.some(Boolean) : this.current.size > 0;
+    if (any) {
+      const none = foot.createEl("button", { text: t("pickNoSpool") });
+      none.addEventListener("click", async (e) => {
+        e.preventDefault();
+        await plugin.setSpool(this.file, "");
+        this.close();
+      });
+    }
+    const add = foot.createEl("button", { cls: this.multi ? "" : "mod-cta", text: t("btnNewSpool") });
+    add.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.close();
+      new SpoolModal(this.app, plugin).open();
+    });
+    if (this.multi) {
+      const done = foot.createEl("button", { cls: "mod-cta", text: t("pickDone") });
+      done.addEventListener("click", async (e) => {
+        e.preventDefault();
+        await plugin.setUsage(this.file, this.filaments.map((f, i) => ({ name: this.assign[i], grams: f.grams })));
+        this.close();
+      });
+    }
   }
 
   onClose() {

@@ -471,3 +471,148 @@
   color: var(--text-faint);
   text-decoration: line-through;
 }
+
+/* ---------- spool for a print: the print's filament, then one row per spool ---------- */
+.bambu-pick-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+  padding-bottom: var(--size-4-3);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.bambu-pick-print {
+  font-weight: var(--font-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bambu-pick-filament {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.bambu-pick-filament.is-muted {
+  color: var(--text-faint);
+}
+
+.bambu-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-2);
+  margin-top: var(--size-4-2);
+}
+
+.bambu-pick-section {
+  margin: var(--size-4-2) 0 var(--size-2-1);
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.bambu-pick-row {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-3);
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: var(--size-4-2) var(--size-4-3);
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+  justify-content: flex-start;
+}
+
+.bambu-pick-row.is-active {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.bambu-pick-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.bambu-pick-name {
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bambu-pick-sub {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.bambu-pick-tick {
+  flex: none;
+  color: var(--interactive-accent);
+  display: inline-flex;
+}
+
+.bambu-pick-empty {
+  color: var(--text-faint);
+  padding: var(--size-4-3) 0;
+}
+
+.bambu-pick-foot {
+  display: flex;
+  gap: var(--size-4-2);
+  justify-content: flex-end;
+  margin-top: var(--size-4-4);
+}
+
+.bambu-pick-row .bambu-swatch-color,
+.bambu-pick-filament .bambu-swatch-color {
+  width: 20px;
+  height: 20px;
+}
+
+.bambu-pick-filament .bambu-swatch-color {
+  width: 14px;
+  height: 14px;
+}
+
+.bambu-pick-hint {
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.bambu-pick-filament.is-choice {
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: var(--size-2-3) var(--size-4-2);
+  border-radius: var(--radius-m);
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.bambu-pick-filament.is-choice.is-active {
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.bambu-pick-filament-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.bambu-pick-assigned {
+  flex: none;
+  max-width: 45%;
+  color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
