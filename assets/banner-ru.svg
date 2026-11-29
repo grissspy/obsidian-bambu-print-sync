@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Bambu Print Sync">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14231c"/><stop offset="1" stop-color="#0b1310"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00ae42"/><stop offset="1" stop-color="#7fdc9a"/></linearGradient>
+  </defs>
+  <rect width="1200" height="360" rx="24" fill="url(#bg)"/>
+  <g opacity="0.07" stroke="#7fdc9a"><path d="M0 40H1200M0 80H1200M0 120H1200M0 160H1200M0 200H1200M0 240H1200M0 280H1200M0 320H1200M80 0V360M160 0V360M240 0V360M320 0V360M400 0V360M480 0V360M560 0V360M640 0V360M720 0V360M800 0V360M880 0V360M960 0V360M1040 0V360M1120 0V360"/></g>
+  <g transform="translate(64 64)">
+    <rect width="56" height="56" rx="14" fill="url(#g)"/>
+    <g transform="translate(14 13)" fill="none" stroke="#0b1310" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M6 10V2h16v8"/><rect x="0" y="10" width="28" height="12" rx="3"/><path d="M6 18h16v10H6z" fill="#0b1310"/>
+    </g>
+  </g>
+  <text x="64" y="176" fill="#f2f7f3" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="54" font-weight="700">Bambu Print Sync</text>
+  <text x="66" y="216" fill="#7fdc9a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="24" font-weight="600">Журнал 3D-печати в Obsidian</text>
+  <text x="66" y="256" fill="#b4cbbd" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="19">Очередь по ссылке · история из облака Bambu</text>
+  <text x="66" y="282" fill="#b4cbbd" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="19">катушки · полная стоимость каждой печати</text>
+  <text x="66" y="318" fill="#5f8a71" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15">плагин Obsidian на Bases · компьютер и телефон</text>
+  <g transform="translate(640 40)">
+    <rect width="510" height="280" rx="16" fill="#101b16" stroke="#24382d"/>
+    <circle cx="20" cy="18" r="5" fill="#2c3d34"/><circle cx="36" cy="18" r="5" fill="#2c3d34"/><circle cx="52" cy="18" r="5" fill="#2c3d34"/>
+    <rect x="18" y="36" width="150" height="62" rx="10" fill="#17261f" stroke="#24382d"/>
+    <text x="32" y="58" fill="#7f9a8a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">Всего</text>
+    <text x="32" y="86" fill="#f2f7f3" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">4 820 ₽</text>
+    <rect x="180" y="36" width="150" height="62" rx="10" fill="#17261f" stroke="#24382d"/>
+    <text x="194" y="58" fill="#7f9a8a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">Ноябрь</text>
+    <text x="194" y="86" fill="#f2f7f3" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">1 260 ₽</text>
+    <rect x="342" y="36" width="150" height="62" rx="10" fill="#17261f" stroke="#24382d"/>
+    <text x="356" y="58" fill="#7f9a8a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">Провалы</text>
+    <text x="356" y="86" fill="#e8a86a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="700">310 ₽</text>
+    <circle cx="24" cy="122" r="5" fill="#7fdc9a"/>
+    <text x="36" y="127" fill="#cfe0d5" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">План</text>
+    <rect x="18" y="140" width="150" height="58" rx="10" fill="#17261f" stroke="#24382d"/>
+    <rect x="26" y="148" width="42" height="42" rx="7" fill="#22362b"/>
+    <path d="M33 182h28M36 176h22M40 170h14M43 164h8" stroke="#7fdc9a" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+    <text x="76" y="165" fill="#e6efe9" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Подставка</text>
+    <text x="76" y="185" fill="#9fb5a8" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">≈ 64 ₽</text>
+    <rect x="18" y="206" width="150" height="58" rx="10" fill="#17261f" stroke="#24382d"/>
+    <rect x="26" y="214" width="42" height="42" rx="7" fill="#22362b"/>
+    <path d="M33 248h28M36 242h22M40 236h14M43 230h8" stroke="#7fdc9a" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+    <text x="76" y="231" fill="#e6efe9" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Крючок</text>
+    <text x="76" y="251" fill="#9fb5a8" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">≈ 21 ₽</text>
+    <circle cx="186" cy="122" r="5" fill="#4aa3ff"/>
+    <text x="198" y="127" fill="#cfe0d5" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">Печатается</text>
+    <rect x="180" y="140" width="150" height="58" rx="10" fill="#17261f" stroke="#24382d"/>
+    <rect x="188" y="148" width="42" height="42" rx="7" fill="#22362b"/>
+    <path d="M195 182h28M198 176h22M202 170h14M205 164h8" stroke="#4aa3ff" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+    <text x="238" y="165" fill="#e6efe9" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Ваза</text>
+    <text x="238" y="185" fill="#7fdc9a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">180 ₽</text>
+    <rect x="238" y="190" width="80" height="4" rx="2" fill="#24382d"/><rect x="238" y="190" width="52" height="4" rx="2" fill="#4aa3ff"/>
+    <circle cx="348" cy="122" r="5" fill="#00ae42"/>
+    <text x="360" y="127" fill="#cfe0d5" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">Готово</text>
+    <rect x="342" y="140" width="150" height="58" rx="10" fill="#17261f" stroke="#24382d"/>
+    <rect x="350" y="148" width="42" height="42" rx="7" fill="#22362b"/>
+    <path d="M357 182h28M360 176h22M364 170h14M367 164h8" stroke="#00ae42" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+    <text x="400" y="165" fill="#e6efe9" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Клипса</text>
+    <text x="400" y="185" fill="#7fdc9a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">12 ₽</text>
+    <rect x="342" y="206" width="150" height="58" rx="10" fill="#17261f" stroke="#24382d"/>
+    <rect x="350" y="214" width="42" height="42" rx="7" fill="#22362b"/>
+    <path d="M357 248h28M360 242h22M364 236h14M367 230h8" stroke="#00ae42" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+    <text x="400" y="231" fill="#e6efe9" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Кронштейн</text>
+    <text x="400" y="251" fill="#7fdc9a" font-family="-apple-system, Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13">144 ₽</text>
+  </g>
+</svg>

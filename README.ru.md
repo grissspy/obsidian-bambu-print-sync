@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Bambu Print Sync" width="100%">
+  <img src="assets/banner-ru.svg" alt="Bambu Print Sync" width="100%">
 </p>
 
 <p align="center">
@@ -38,29 +38,29 @@
 
 ## Скриншоты
 
-<p align="center"><img src="assets/screenshots/dashboard.png" alt="Панель печати: плитки расходов, кнопки и доска очереди с картинками моделей" width="100%"></p>
+<p align="center"><img src="assets/screenshots/dashboard-ru.png" alt="Панель печати: плитки расходов, кнопки и доска очереди с картинками моделей" width="100%"></p>
 
-<p align="center"><img src="assets/screenshots/cost.png" alt="Разбивка стоимости" width="100%"></p>
+<p align="center"><img src="assets/screenshots/cost-ru.png" alt="Разбивка стоимости" width="100%"></p>
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/screenshots/month.png" alt="Граммы, часы и стоимость по месяцам"><br><sub><b>По месяцам</b>: граммы, часы и стоимость.</sub></td>
-    <td width="50%"><img src="assets/screenshots/spool.png" alt="Заметка катушки"><br><sub><b>Катушка</b>: все печати с неё.</sub></td>
+    <td width="50%"><img src="assets/screenshots/month-ru.png" alt="Граммы, часы и стоимость по месяцам"><br><sub><b>По месяцам</b>: граммы, часы и стоимость.</sub></td>
+    <td width="50%"><img src="assets/screenshots/spool-ru.png" alt="Заметка катушки"><br><sub><b>Катушка</b>: все печати с неё.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/screenshots/spools.png" alt="Таблица катушек"><br><sub><b>Катушки</b>: материал, цвет, состояние, цена за кг.</sub></td>
-    <td width="50%"><img src="assets/screenshots/add-model.png" alt="Окно «Добавить модель» со ссылкой MakerWorld и выбором катушки"><br><sub><b>Добавить модель</b>: вставь ссылку и выбери катушку по цвету.</sub></td>
+    <td width="50%"><img src="assets/screenshots/spools-ru.png" alt="Таблица катушек"><br><sub><b>Катушки</b>: материал, цвет, состояние, цена за кг.</sub></td>
+    <td width="50%"><img src="assets/screenshots/add-model-ru.png" alt="Окно «Добавить модель» со ссылкой MakerWorld и выбором катушки"><br><sub><b>Добавить модель</b>: вставь ссылку и выбери катушку по цвету.</sub></td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="assets/screenshots/phone-dashboard.png" alt="Панель печати на Android" width="32%">
-  <img src="assets/screenshots/phone-add.png" alt="Добавление модели на Android" width="32%">
-  <img src="assets/screenshots/phone-spool.png" alt="Новая катушка с цветами из облака на Android" width="32%">
+  <img src="assets/screenshots/phone-dashboard-ru.png" alt="Панель печати на Android" width="32%">
+  <img src="assets/screenshots/phone-add-ru.png" alt="Добавление модели на Android" width="32%">
+  <img src="assets/screenshots/phone-spool-ru.png" alt="Новая катушка с цветами из облака на Android" width="32%">
 </p>
 <p align="center"><sub>На Android: панель, добавление модели и новая катушка с цветами, которыми печатал принтер.</sub></p>
 
-<sub>На скриншотах демо-хранилище с выдуманными печатями и ценами (на компьютере интерфейс на английском, на телефоне на русском).</sub>
+<sub>На скриншотах демо-хранилище с выдуманными печатями и ценами.</sub>
 
 ## Как это работает
 

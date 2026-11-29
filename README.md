@@ -58,7 +58,7 @@ Keep your 3D printing log where the rest of your notes live. **Bambu Print Sync*
   <img src="assets/screenshots/phone-add.png" alt="Add model on Android" width="32%">
   <img src="assets/screenshots/phone-spool.png" alt="New spool window with colours from the cloud on Android" width="32%">
 </p>
-<p align="center"><sub>On Android (Russian interface): the dashboard, adding a model, and a new spool with the colours your printer used.</sub></p>
+<p align="center"><sub>On Android: the dashboard, adding a model, and a new spool with the colours your printer used.</sub></p>
 
 <sub>Screenshots use a demo vault with made-up prints and prices.</sub>
 
