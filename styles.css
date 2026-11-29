@@ -413,14 +413,24 @@
 }
 
 .bambu-board-tools {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
   gap: var(--size-2-3);
   margin-top: var(--size-2-3);
+  width: 100%;
+  box-sizing: border-box;
 }
 
-.bambu-board-search,
-.bambu-board-sort {
+/* Obsidian styles inputs and .dropdown with its own padding, borders and shadows;
+   these win so the row never gets wider than the screen. */
+.bambu-board-tools .bambu-board-search,
+.bambu-board-tools .bambu-board-sort {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   height: 36px;
+  margin: 0;
   border: 1px solid var(--background-modifier-border);
   border-radius: 999px;
   background-color: var(--background-secondary);
@@ -429,20 +439,17 @@
   box-shadow: none;
 }
 
-.bambu-board-search {
-  flex: 1;
-  min-width: 0;
+.bambu-board-tools .bambu-board-search {
   padding: 0 var(--size-4-3);
 }
 
-.bambu-board-search::placeholder {
+.bambu-board-tools .bambu-board-search::placeholder {
   color: var(--text-faint);
 }
 
-.bambu-board-sort {
-  flex: none;
-  max-width: 45%;
+.bambu-board-tools .bambu-board-sort {
   padding: 0 var(--size-4-8) 0 var(--size-4-3);
+  text-overflow: ellipsis;
 }
 
 .bambu-chip-printer {
