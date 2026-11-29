@@ -459,3 +459,8 @@
   width: 12px;
   height: 12px;
 }
+
+.bambu-chip.is-missing {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}

@@ -45,6 +45,7 @@ const STRINGS = {
     boardEmpty: "Nothing here yet",
     boardMore: "Show {n} more",
     boardNoSpool: "+ spool",
+    boardSpoolGone: "The spool note was deleted",
     boardModel: "Model",
     boardSearch: "Search",
     boardNothingFound: "Nothing found",
@@ -268,6 +269,7 @@ const STRINGS = {
     boardEmpty: "Здесь пока пусто",
     boardMore: "Показать ещё {n}",
     boardNoSpool: "+ катушка",
+    boardSpoolGone: "Заметка катушки удалена",
     boardModel: "Модель",
     boardSearch: "Поиск",
     boardNothingFound: "Ничего не нашлось",
@@ -833,6 +835,11 @@ function spoolUsage(filaments, spools, st, printer) {
  */
 function autoSpools(fm, spools, st, late) {
   if (fm.spool_deducted && !fm.spool_late) return null;
+  // A finished print keeps the spools it was printed with: deleting a spool, marking it empty
+  // or buying a new one of the same colour does not rewrite the history.
+  // Only a finished print with no spool at all can still get one.
+  st = st || LOCALE_DEFAULTS.en;
+  if ([st.statusDone, st.statusFailed].includes(fm.status) && spoolLinks(fm).length) return null;
   const current = String(fm.spool || "").trim();
   const auto = String(fm.spool_auto || "").trim();
   if (current && current !== auto) return null;
@@ -2474,6 +2481,9 @@ class BambuPrintSync extends Plugin {
     if (fm.type !== "print") return false;
     const st = this.settings;
     const final = [st.statusDone, st.statusFailed].includes(fm.status);
+    // A spool note was deleted: its price is gone, so a finished print keeps the cost it has.
+    const gone = spoolLinks(fm).some((l) => !this.app.metadataCache.getFirstLinkpathDest(linkTarget(l), file.path));
+    if (final && gone && num(fm.cost) > 0) return false;
     const c = computeCost(fm, (link) => this.spoolPricePerKg(link, file.path), this.costSettings(fm.printer));
     if (!c) return false;
     // What the cost was worked out for: grams, minutes and spools. When any of them changes
@@ -2688,7 +2698,7 @@ class BambuPrintSync extends Plugin {
       const name = linkTarget(link);
       const sf = this.app.metadataCache.getFirstLinkpathDest(name, file.path);
       const sfm = sf ? this.fm(sf) : {};
-      const chip = chips.createEl("button", { cls: "bambu-chip" });
+      const chip = chips.createEl("button", { cls: "bambu-chip" + (sf ? "" : " is-missing"), attr: sf ? {} : { title: t("boardSpoolGone") } });
       const dot = chip.createSpan({ cls: "bambu-chip-dot" });
       const hex = hex6(sfm.color_hex);
       if (/^[0-9A-F]{6}$/.test(hex)) dot.style.background = `#${hex}`;

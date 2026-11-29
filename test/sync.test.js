@@ -473,6 +473,15 @@ fixture = {
   pt = autoSpools({ filaments: ["PETG #FFFFFF — 5 g"] }, [white], ru, true);
   assert.equal(pt.spool_late, true);
   assert.equal(pt.spool_deducted, true, "a finished print linked late keeps that link");
+  // A finished print keeps its spools when one is deleted, emptied or a new one of that colour appears.
+  const done = { status: ru.statusDone, filaments: ["PETG #FFFFFF — 50 g"], spool: "[[PETG White]]", spool_auto: "[[PETG White]]", usage: ["[[PETG White]]: 50"], spools: ["[[PETG White]]"] };
+  assert.equal(autoSpools(Object.assign({}, done), [], ru, false), null, "spool deleted: history kept");
+  assert.equal(autoSpools(Object.assign({}, done), [Object.assign({}, white, { name: "PETG White 2" })], ru, false), null, "new spool of that colour: history kept");
+  assert.equal(autoSpools(Object.assign({}, done), [Object.assign({}, white, { status: ru.spoolEmpty })], ru, false), null, "spool emptied: history kept");
+  assert.ok(autoSpools({ status: ru.statusDone, filaments: ["PETG #FFFFFF — 50 g"] }, [white], ru, true), "a finished print without a spool can still get one");
+  const running = Object.assign({}, done, { status: ru.statusPrinting });
+  assert.equal(autoSpools(running, [], ru, false).spool, "", "a running print follows the spools there are");
+
   const whiteA = Object.assign({}, white, { name: "White on A", printer: "A" });
   const whiteB = Object.assign({}, white, { name: "White on B", printer: "B" });
   assert.equal(matchSpool({ type: "PETG", color: "FFFFFF" }, [whiteA, whiteB], ru, "B"), whiteB, "the spool of that printer");
@@ -532,6 +541,11 @@ fixture = {
   await plugin.updateCost(openerFile, false);
   assert.equal(files.get("3D/Prints/Opener.md").fm.cost, 5.3, "a finished print keeps its cost when prices change");
   plugin.settings.defaultPriceKg = 1000;
+
+  // A deleted spool: a finished print keeps its cost, even on a forced recalculation.
+  const kept = add("3D/Prints/Kept.md", { type: "print", status: ru.statusDone, grams: 100, time_h: 1, spool: "[[Gone spool]]", spools: ["[[Gone spool]]"], cost: 150, cost_filament: 150 });
+  assert.equal(await plugin.updateCost(kept, true), false);
+  assert.equal(files.get("3D/Prints/Kept.md").fm.cost, 150, "cost kept when the spool note is gone");
 
   /* ---------- board ---------- */
   add("3D/Spools/PETG Grey.md", { type: "spool", material: "PETG", color: "Серый", color_hex: "8E9089", spool_status: ru.spoolOpen });
