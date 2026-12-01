@@ -98,7 +98,7 @@ Module._resolveFilename = function (request, ...rest) {
   return origResolve.call(this, request, ...rest);
 };
 require.cache.obsidian = { id: "obsidian", filename: "obsidian", loaded: true, exports: fakeObsidian };
-global.window = { setInterval: () => 1, clearInterval() {} };
+global.window = { setInterval: () => 1, clearInterval() {}, setTimeout: () => 0, clearTimeout() {} };
 
 const Plugin = require(path.join(__dirname, "..", "main.js"));
 const { mainDevice, shouldYield, pageImage, imageExt, LOCALE_DEFAULTS, normalizeName, parseUsage, buildBase, parseModelUrl, computeCost } = Plugin._test;
@@ -132,10 +132,19 @@ const app = {
     create: async (p, content) => {
       const fm = {};
       const m = String(content).match(/^---\n([\s\S]*?)\n---/);
+      let list = null;
       if (m) for (const line of m[1].split("\n")) {
-        const kv = line.match(/^([a-z_]+):\s*(.*)$/);
+        const item = line.match(/^\s+-\s+(.*)$/);
+        if (item && list) {
+          fm[list].push(item[1].replace(/^"(.*)"$/, "$1"));
+          continue;
+        }
+        const kv = line.match(/^([a-z_0-9]+):\s*(.*)$/);
+        list = kv && kv[2] === "" ? kv[1] : null;
+        if (list) fm[list] = [];
         if (kv && kv[2] !== "") fm[kv[1]] = kv[2].replace(/^"(.*)"$/, "$1");
       }
+      for (const k of Object.keys(fm)) if (Array.isArray(fm[k]) && !fm[k].length) delete fm[k];
       const file = add(p, fm);
       files.get(p).text = String(content);
       return file;
@@ -751,6 +760,143 @@ fixture = {
   assert.ok(lastNotice().includes("not logged in"), lastNotice());
   plugin.settings.token = "x";
 
+  // A sliced .3mf dropped on the dashboard: one planned print per sliced plate, with weight, time,
+  // colours, the plate picture and the spool matched by colour. The mesh is never unpacked.
+  {
+    const zlib = require("zlib");
+    const makeZip = (entries) => {
+      const parts = [];
+      const central = [];
+      let off = 0;
+      for (const e of entries) {
+        const name = Buffer.from(e.name);
+        const data = Buffer.from(e.data);
+        const comp = e.store ? data : zlib.deflateRawSync(data);
+        const method = e.store ? 0 : 8;
+        const lh = Buffer.alloc(30);
+        lh.writeUInt32LE(0x04034b50, 0);
+        lh.writeUInt16LE(20, 4);
+        lh.writeUInt16LE(method, 8);
+        lh.writeUInt32LE(comp.length, 18);
+        lh.writeUInt32LE(data.length, 22);
+        lh.writeUInt16LE(name.length, 26);
+        parts.push(lh, name, comp);
+        const ch = Buffer.alloc(46);
+        ch.writeUInt32LE(0x02014b50, 0);
+        ch.writeUInt16LE(20, 4);
+        ch.writeUInt16LE(20, 6);
+        ch.writeUInt16LE(method, 10);
+        ch.writeUInt32LE(comp.length, 20);
+        ch.writeUInt32LE(e.size || data.length, 24);
+        ch.writeUInt16LE(name.length, 28);
+        ch.writeUInt32LE(off, 42);
+        central.push(ch, name);
+        off += 30 + name.length + comp.length;
+      }
+      const cd = Buffer.concat(central);
+      const end = Buffer.alloc(22);
+      end.writeUInt32LE(0x06054b50, 0);
+      end.writeUInt16LE(entries.length, 8);
+      end.writeUInt16LE(entries.length, 10);
+      end.writeUInt32LE(cd.length, 12);
+      end.writeUInt32LE(off, 16);
+      const buf = Buffer.concat([...parts, cd, end]);
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+    };
+    const slice = `<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <header>
+    <header_item key="X-BBL-Client-Type" value="slicer"/>
+    <header_item key="X-BBL-Client-Version" value="02.02.00.85"/>
+  </header>
+  <plate>
+    <metadata key="index" value="1"/>
+    <metadata key="printer_model_id" value="N7"/>
+    <metadata key="prediction" value="2105"/>
+    <metadata key="weight" value="16.04"/>
+    <metadata key="outside" value="false"/>
+    <object identify_id="155" name="gauge.stl" skipped="false" />
+    <filament id="1" tray_info_idx="GFG99" type="PETG" color="#FFFFFFFF" used_m="5.12" used_g="15.30" used_for_object="true"/>
+    <filament id="2" tray_info_idx="GFG99" type="PETG" color="#8E9089" used_m="0.24" used_g="0.74" used_for_object="true"/>
+    <filament id="3" tray_info_idx="GFL99" type="PLA" color="#FF0000" used_m="0" used_g="0"/>
+  </plate>
+  <plate>
+    <metadata key="index" value="3"/>
+    <metadata key="prediction" value="5400"/>
+    <metadata key="weight" value="40"/>
+    <filament id="1" type="PETG" color="#FFFFFF" used_m="13" used_g="40.00"/>
+  </plate>
+</config>`;
+    const model = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+ <metadata name="Application">BambuStudio-02.02.00.85</metadata>
+ <metadata name="DesignModelId">1234567</metadata>
+ <metadata name="Title">Filament spool gauge &amp; clip</metadata>
+ <resources/>
+</model>`;
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    const buf = makeZip([
+      { name: "3D/3dmodel.model", data: model },
+      { name: "3D/Objects/object_1.model", data: "mesh", size: 300 * 1024 * 1024 },
+      { name: "Metadata/slice_info.config", data: slice },
+      { name: "Metadata/plate_1.png", data: png, store: true },
+      { name: "Metadata/project_settings.config", data: JSON.stringify({ filament_colour: ["#FFFFFF", "#8E9089"], filament_type: ["PETG", "PETG"] }) },
+    ]);
+
+    const { zipEntries, read3mf } = Plugin._test;
+    assert.equal(zipEntries(buf).size, 5);
+    assert.equal(zipEntries(new ArrayBuffer(10)), null, "not a zip");
+    const info = await read3mf(buf);
+    assert.equal(info.title, "Filament spool gauge & clip");
+    assert.equal(info.designId, "1234567");
+    assert.deepEqual(info.plates.map((p) => [p.index, p.seconds, p.grams]), [[1, 2105, 16.04], [3, 5400, 40]]);
+    assert.deepEqual(info.plates[0].filaments, [
+      { type: "PETG", color: "FFFFFF", grams: 15.3 },
+      { type: "PETG", color: "8E9089", grams: 0.74 },
+    ], "unused filaments are left out, the alpha is dropped");
+    assert.deepEqual([...(await info.image(1))], [...png]);
+    assert.equal(await info.image(2), null);
+
+    const before = new Set(files.keys());
+    const notes = await plugin.add3mf("gauge.gcode.3mf", buf, false);
+    assert.equal(notes.length, 2, "one note per sliced plate");
+    const fm1 = files.get(notes[0].path).fm;
+    assert.ok(notes[0].path.startsWith(plugin.settings.printsFolder + "/"), notes[0].path);
+    assert.ok(notes[0].basename.startsWith("Filament spool gauge"), notes[0].basename);
+    assert.equal(fm1.status, plugin.settings.statusPlanned);
+    assert.equal(fm1.bambu_title, "Filament spool gauge & clip");
+    assert.equal(fm1.makerworld_id, "1234567");
+    assert.equal(Number(fm1.grams), 16.04);
+    assert.equal(Number(fm1.time_h), 0);
+    assert.equal(Number(fm1.time_m), 35);
+    assert.equal(fm1.estimate, "true");
+    assert.equal(Number(fm1.plate), 1);
+    assert.deepEqual(fm1.filaments, ["PETG #FFFFFF — 15.3 g", "PETG #8E9089 — 0.74 g"]);
+    assert.ok(/\[\[gauge\.3mf\]\]/.test(fm1.model_file), "links the saved project: " + fm1.model_file);
+    assert.ok([...files.keys()].some((k) => k.endsWith("/gauge.3mf") && !before.has(k)), "project saved in the vault");
+    assert.ok(/gauge-1\.png/.test(fm1.cover || ""), "plate picture as the cover: " + fm1.cover);
+    assert.ok(Array.isArray(fm1.usage) && fm1.usage.some((u) => u.includes("PETG White")), "white spool matched: " + JSON.stringify(fm1.usage));
+    assert.equal(Number(files.get(notes[1].path).fm.plate), 3);
+
+    // Dropping it again adds nothing.
+    const again = await plugin.add3mf("gauge.gcode.3mf", buf, false);
+    assert.deepEqual(again.map((f) => f.path), notes.map((f) => f.path));
+    assert.ok(lastNotice().includes("already in the queue"), lastNotice());
+
+    // A project that was never sliced: queued without weight, and the user is told why.
+    const raw = makeZip([{ name: "3D/3dmodel.model", data: "<model/>" }]);
+    const [plain] = await plugin.add3mf("Hook.3mf", raw, false);
+    assert.equal(plain.basename, "Hook");
+    assert.ok(!files.get(plain.path).fm.grams, "no weight");
+    assert.ok(lastNotice().includes("not sliced"), lastNotice());
+
+    // Not a .3mf at all.
+    assert.deepEqual(await plugin.add3mf("broken.3mf", new ArrayBuffer(100), false), []);
+    assert.ok(lastNotice().includes("is not a .3mf"), lastNotice());
+
+    for (const k of [...files.keys()]) if (!before.has(k)) files.delete(k);
+  }
+
   // A new device starts with the default folders while the synced vault keeps its prints elsewhere:
   // the plugin follows the vault. Templates (with {{date}}) do not count.
   {
@@ -758,8 +904,6 @@ fixture = {
     const realSpools = plugin.settings.spoolsFolder;
     add("Templates/Print.md", { type: "print", created: "{{date:YYYY-MM-DD}}" });
     add("Templates/More/Print 2.md", { type: "print", created: "{{date}}" });
-    window.setTimeout = window.setTimeout || (() => 0);
-    window.clearTimeout = window.clearTimeout || (() => {});
     const listAll = app.vault.getMarkdownFiles;
     app.vault.getMarkdownFiles = () => [...files.values()].map((v) => v.file).filter((f) => f.path.endsWith(".md"));
     assert.equal(await plugin.findFolders(), false, "nothing moves while the set folders have notes");

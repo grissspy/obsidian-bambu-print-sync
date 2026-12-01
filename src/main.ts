@@ -218,6 +218,15 @@ const STRINGS = {
     add: "Add",
     queued: "Bambu: “{title}” added to the queue",
     alreadyQueued: "Bambu: “{title}” is already in the queue",
+    not3mf: "{name} is not a .3mf project",
+    notSliced: "{name} was not sliced, so it is queued without weight and time. Slice it in Bambu Studio and drop the file again, or they come in after printing.",
+    modelsFolder: "Models",
+    modelFileLine: "Project",
+    keep3mf: "Keep .3mf files",
+    keep3mfDesc: "A .3mf dropped on the dashboard is saved next to the notes, so the print links to it and it opens in the slicer.",
+    drop3mf: "Drop a .3mf here",
+    choose3mf: "Choose a .3mf file",
+    or3mf: "Or a sliced project from Bambu Studio or OrcaSlicer: weight, time, colours and cost come from the file.",
     notModelLink: "This does not look like a model link.",
     hModels: "Model links",
     pasteToQueue: "Queue models from pasted links",
@@ -453,6 +462,15 @@ const STRINGS = {
     add: "Добавить",
     queued: "Bambu: «{title}» добавлена в очередь",
     alreadyQueued: "Bambu: «{title}» уже в очереди",
+    not3mf: "{name} — не проект .3mf",
+    notSliced: "{name} не нарезан, поэтому добавлен без веса и времени. Нарежь его в Bambu Studio и перетащи файл ещё раз, или они появятся после печати.",
+    modelsFolder: "Модели",
+    modelFileLine: "Проект",
+    keep3mf: "Хранить файлы .3mf",
+    keep3mfDesc: "Файл .3mf, перетащенный на панель, сохраняется рядом с заметками: печать ссылается на него, и он открывается в слайсере.",
+    drop3mf: "Отпусти .3mf здесь",
+    choose3mf: "Выбрать файл .3mf",
+    or3mf: "Или нарезанный проект из Bambu Studio или OrcaSlicer: вес, время, цвета и стоимость возьмутся из файла.",
     notModelLink: "Это не похоже на ссылку на модель.",
     hModels: "Ссылки на модели",
     pasteToQueue: "Ставить в очередь по вставленной ссылке",
@@ -561,6 +579,7 @@ const DEFAULT_SETTINGS = Object.assign(
     pasteToQueue: false,
     pasteReplace: false,
     images: true,
+    keep3mf: true,
     printerModel: "P1S",
     powerW: 120,
     kwhPrice: 0,
@@ -1462,6 +1481,168 @@ views:
 /* plugin                                                              */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* .3mf files                                                          */
+/* ------------------------------------------------------------------ */
+
+const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+const u64 = (b, o) => u32(b, o) + u32(b, o + 4) * 0x100000000;
+
+/** Entries of a zip file by name: { method, csize, size, offset }, or null when it is not a zip. */
+function zipEntries(buf) {
+  const b = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) {
+    if (u32(b, i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return null;
+  let count = u16(b, eocd + 10);
+  let dir = u32(b, eocd + 16);
+  // zip64 end of central directory
+  const loc = eocd - 20;
+  if (loc >= 0 && u32(b, loc) === 0x07064b50) {
+    const e64 = u64(b, loc + 8);
+    if (u32(b, e64) === 0x06064b50) {
+      count = u64(b, e64 + 32);
+      dir = u64(b, e64 + 48);
+    }
+  }
+  const out = new Map();
+  const dec = new TextDecoder();
+  let p = dir;
+  for (let n = 0; n < count && p + 46 <= b.length && u32(b, p) === 0x02014b50; n++) {
+    const method = u16(b, p + 10);
+    let csize = u32(b, p + 20);
+    let size = u32(b, p + 24);
+    let offset = u32(b, p + 42);
+    const nameLen = u16(b, p + 28);
+    const extraLen = u16(b, p + 30);
+    const commentLen = u16(b, p + 32);
+    const name = dec.decode(b.subarray(p + 46, p + 46 + nameLen));
+    // zip64: the real values sit in extra field 1, in this order, for the fields set to 0xFFFFFFFF.
+    let x = p + 46 + nameLen;
+    const end = x + extraLen;
+    while (x + 4 <= end) {
+      const id = u16(b, x);
+      const len = u16(b, x + 2);
+      if (id === 1) {
+        let y = x + 4;
+        if (size === 0xffffffff) (size = u64(b, y)), (y += 8);
+        if (csize === 0xffffffff) (csize = u64(b, y)), (y += 8);
+        if (offset === 0xffffffff) offset = u64(b, y);
+      }
+      x += 4 + len;
+    }
+    out.set(name, { method, csize, size, offset });
+    p = end + commentLen;
+  }
+  return out;
+}
+
+/** One zip entry's bytes. Only small entries are read: the meshes in a .3mf can be hundreds of MB. */
+async function unzipEntry(buf, e) {
+  const b = new Uint8Array(buf);
+  if (!e || u32(b, e.offset) !== 0x04034b50) return null;
+  const start = e.offset + 30 + u16(b, e.offset + 26) + u16(b, e.offset + 28);
+  const data = b.subarray(start, start + e.csize);
+  if (e.method === 0) return data;
+  if (e.method !== 8) return null;
+  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function xmlAttrs(s) {
+  const o = {};
+  for (const m of String(s).matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)) o[m[1]] = xmlText(m[2]);
+  return o;
+}
+
+function xmlText(s) {
+  return String(s)
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&amp;/g, "&");
+}
+
+/**
+ * What a Bambu Studio / OrcaSlicer project says: its title, the MakerWorld model it came from,
+ * and per sliced plate the time (s), weight (g) and filaments. Plates that were never sliced
+ * have no weight; `colors` then lists the project's filaments without grams.
+ * Input: the text of Metadata/slice_info.config, 3D/3dmodel.model and Metadata/project_settings.config.
+ */
+function parse3mf({ slice, model, project }) {
+  const meta = (name) => {
+    const m = String(model || "").match(new RegExp(`<metadata\\s+name="${name}"\\s*>([^<]*)<`, "i"));
+    return m ? xmlText(m[1]).trim() : "";
+  };
+  const plates = [];
+  for (const m of String(slice || "").matchAll(/<plate>([\s\S]*?)<\/plate>/g)) {
+    const md = {};
+    for (const k of m[1].matchAll(/<metadata\s([^>]*?)\/?>/g)) {
+      const a = xmlAttrs(k[1]);
+      if (a.key) md[a.key] = a.value;
+    }
+    const filaments = [];
+    for (const f of m[1].matchAll(/<filament\s([^>]*?)\/?>/g)) {
+      const a = xmlAttrs(f[1]);
+      const grams = Math.round((parseFloat(a.used_g) || 0) * 100) / 100;
+      const color = String(a.color || "").replace(/^#/, "").slice(0, 6).toUpperCase();
+      if (grams > 0) filaments.push({ type: a.type || "", color: /^[0-9A-F]{6}$/.test(color) ? color : "", grams });
+    }
+    const grams = parseFloat(md.weight) || filaments.reduce((s, f) => s + f.grams, 0);
+    if (!(grams > 0)) continue;
+    plates.push({
+      index: parseInt(md.index, 10) || plates.length + 1,
+      seconds: parseInt(md.prediction, 10) || 0,
+      grams: Math.round(grams * 100) / 100,
+      filaments,
+    });
+  }
+  let colors = [];
+  try {
+    const p = JSON.parse(project || "{}");
+    const cols = [].concat(p.filament_colour || []);
+    const types = [].concat(p.filament_type || []);
+    colors = cols.map((c, i) => ({ type: types[i] || "", color: String(c).replace(/^#/, "").slice(0, 6).toUpperCase() }));
+  } catch (e) {
+    colors = [];
+  }
+  const design = meta("DesignModelId") || meta("MakerWorldModelId");
+  return { title: meta("Title"), designId: /^\d+$/.test(design) ? design : "", plates, colors };
+}
+
+/** Read the small metadata files from a .3mf (as an ArrayBuffer) and parse them. */
+async function read3mf(buf) {
+  const entries = zipEntries(buf);
+  if (!entries) return null;
+  const dec = new TextDecoder();
+  const text = async (name, max) => {
+    const e = entries.get(name);
+    if (!e || e.size > max) return "";
+    const data = await unzipEntry(buf, e);
+    return data ? dec.decode(data) : "";
+  };
+  const MB = 1024 * 1024;
+  const info = parse3mf({
+    slice: await text("Metadata/slice_info.config", 4 * MB),
+    model: await text("3D/3dmodel.model", 2 * MB),
+    project: await text("Metadata/project_settings.config", 4 * MB),
+  });
+  info.image = async (plate) => {
+    const e = entries.get(`Metadata/plate_${plate}.png`);
+    return e && e.size < 8 * MB ? unzipEntry(buf, e) : null;
+  };
+  return info;
+}
+
 class BambuPrintSync extends Plugin {
   async onload() {
     // A failed onload leaves Obsidian without a loaded instance to unload, so its status bar item
@@ -1762,19 +1943,24 @@ class BambuPrintSync extends Plugin {
       const ct = headers["content-type"] || headers["Content-Type"] || "";
       const sniffed = sniffImage(res.arrayBuffer);
       if (!sniffed && !/^image\//i.test(ct)) return false;
-      const dir = normalizePath(`${this.rootFolder()}/${t("imagesFolder")}`);
-      await this.ensureFolder(dir);
-      const name = `${safeFileName(key)}.${sniffed || imageExt(ct, url)}`;
-      const path = `${dir}/${name}`;
-      if (!this.app.vault.getAbstractFileByPath(path)) await this.app.vault.createBinary(path, res.arrayBuffer);
-      await this.app.fileManager.processFrontMatter(file, (fm) => {
-        if (!fm.cover) fm.cover = `[[${name}]]`;
-      });
-      return true;
+      return await this.saveCoverData(file, res.arrayBuffer, `${safeFileName(key)}.${sniffed || imageExt(ct, url)}`);
     } catch (e) {
       console.debug("[bambu-print-sync] image", e);
       return false;
     }
+  }
+
+  /** Save image bytes next to the notes and set them as the note's cover. */
+  async saveCoverData(file, data, name) {
+    if (!this.settings.images || !data || !data.byteLength) return false;
+    const dir = normalizePath(`${this.rootFolder()}/${t("imagesFolder")}`);
+    await this.ensureFolder(dir);
+    const path = `${dir}/${name}`;
+    if (!this.app.vault.getAbstractFileByPath(path)) await this.app.vault.createBinary(path, data);
+    await this.app.fileManager.processFrontMatter(file, (fm) => {
+      if (!fm.cover) fm.cover = `[[${name}]]`;
+    });
+    return true;
   }
 
   /**
@@ -2482,6 +2668,94 @@ class BambuPrintSync extends Plugin {
     }
   }
 
+  /**
+   * A .3mf from Bambu Studio or OrcaSlicer: each sliced plate goes to the queue with its weight,
+   * time, colours and picture; spools are matched by colour and the cost follows. A project that
+   * was never sliced is queued without weight. Returns the new (or already queued) print notes.
+   */
+  async add3mf(fileName, buf, pick = true) {
+    try {
+      const info = await read3mf(buf);
+      if (!info) {
+        new Notice(`Bambu: ${t("not3mf", { name: fileName })}`, 8000);
+        return [];
+      }
+      const st = this.settings;
+      const stem = stripExt(fileName);
+      const title = info.title || stem;
+
+      // Keep the project next to the notes, so it opens in the slicer from the print.
+      let link = fileName;
+      if (st.keep3mf) {
+        const dir = normalizePath(`${this.rootFolder()}/${t("modelsFolder")}`);
+        await this.ensureFolder(dir);
+        const path = `${dir}/${safeFileName(stem)}.3mf`;
+        if (!this.app.vault.getAbstractFileByPath(path)) await this.app.vault.createBinary(path, buf);
+        link = `[[${path.split("/").pop()}]]`;
+      }
+
+      const plates = info.plates.length ? info.plates : [{ index: 1, seconds: 0, grams: 0, filaments: [] }];
+      const open = [st.statusPlanned, st.statusPrinting];
+      const queued = this.filesIn(st.printsFolder).filter((f) => {
+        const fm = this.fm(f);
+        return fm.type === "print" && open.includes(fm.status) && linkTarget(fm.model_file) === linkTarget(link);
+      });
+      const spools = this.spoolList();
+      const today = localDate(new Date().toISOString());
+      const out = [];
+      for (const plate of plates) {
+        const existing = queued.find((f) => (num(this.fm(f).plate) || 1) === plate.index);
+        if (existing) {
+          new Notice(t("alreadyQueued", { title: existing.basename }));
+          out.push(existing);
+          continue;
+        }
+        const name = plates.length > 1 ? `${title} · ${t("plateWord")} ${plate.index}` : title;
+        const min = Math.round(plate.seconds / 60);
+        const lines = ["---", "type: print", `status: ${q(st.statusPlanned)}`, `model_file: ${q(link)}`];
+        if (info.designId) {
+          lines.push(`model_url: ${q(`https://makerworld.com/models/${info.designId}`)}`, "model_site: MakerWorld", `makerworld_id: ${q(info.designId)}`);
+        }
+        lines.push(`bambu_title: ${q(title)}`, 'spool: ""', `grams: ${plate.grams || ""}`);
+        lines.push(`time_h: ${plate.seconds ? Math.floor(min / 60) : ""}`, `time_m: ${plate.seconds ? min % 60 : ""}`);
+        if (plate.grams) lines.push("estimate: true");
+        if (plate.filaments.length) {
+          lines.push("filaments:");
+          for (const f of plate.filaments) lines.push(`  - ${q(`${f.type || "?"} #${f.color || "??????"} — ${f.grams} g`)}`);
+        }
+        lines.push(`plate: ${plate.index}`, "printed:", `created: ${today}`, "tags:", "  - 3d-print", "---");
+        lines.push(st.keep3mf ? `${t("modelFileLine")}: ${link}` : "", "", `## ${t("notes")}`, "");
+        const file = await this.app.vault.create(this.uniquePath(st.printsFolder, name), lines.join("\n"));
+        // Spools by colour, as for a print that runs; the cost follows from them.
+        await this.app.fileManager.processFrontMatter(file, (fm) => {
+          const patch = autoSpools(fm, spools, st, false);
+          if (patch) applyPatch(fm, patch);
+        });
+        const png = await info.image(plate.index);
+        if (png) {
+          const data = png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength);
+          await this.saveCoverData(file, data, `${safeFileName(stem)}-${plate.index}.png`);
+        }
+        out.push(file);
+        new Notice(t("queued", { title: file.basename }));
+      }
+      if (!info.plates.length) new Notice(`Bambu: ${t("notSliced", { name: fileName })}`, 10000);
+      // One colour or more to settle: let the user check the spools right away.
+      const fresh = out.filter((f) => !queued.includes(f));
+      if (pick && fresh.length === 1 && info.plates.length && this.openSpools().length) {
+        // The picker reads the note's properties, which Obsidian indexes a moment after the file is written.
+        for (let i = 0; i < 30 && !this.fm(fresh[0]).filaments; i++) await new Promise((r) => setTimeout(r, 100));
+        new SpoolPickModal(this.app, this, fresh[0]).open();
+      }
+      this.refreshStats();
+      return out;
+    } catch (e) {
+      console.error("[bambu-print-sync] 3mf", e);
+      new Notice(`Bambu: ${e.message}`, 8000);
+      return [];
+    }
+  }
+
   /* ---------- cost ---------- */
 
   spoolPricePerKg(link, sourcePath) {
@@ -2646,6 +2920,7 @@ class BambuPrintSync extends Plugin {
   }
 
   renderButtons(el) {
+    this.dropTarget(el);
     const stats = el.createDiv({ cls: "bambu-stats" });
     this.statBoxes = (this.statBoxes || []).filter((b) => b.isConnected !== false);
     this.statBoxes.push(stats);
@@ -2670,6 +2945,34 @@ class BambuPrintSync extends Plugin {
     this.boards = (this.boards || []).filter((b) => b.isConnected !== false);
     this.boards.push(board);
     this.fillBoard(board);
+  }
+
+  /** .3mf files dropped on the dashboard go to the queue; other files are left to Obsidian. */
+  dropTarget(el) {
+    if (!el.addEventListener || !el.addClass) return;
+    el.addClass("bambu-drop");
+    el.setAttr && el.setAttr("data-drop", t("drop3mf"));
+    const isFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+    const over = (e) => {
+      if (!isFiles(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "copy";
+      el.addClass("is-dragover");
+    };
+    el.addEventListener("dragenter", over);
+    el.addEventListener("dragover", over);
+    el.addEventListener("dragleave", (e) => {
+      if (!e.relatedTarget || !el.contains(e.relatedTarget)) el.removeClass("is-dragover");
+    });
+    el.addEventListener("drop", async (e) => {
+      el.removeClass("is-dragover");
+      const files = [...((e.dataTransfer && e.dataTransfer.files) || [])].filter((f) => /\.3mf$/i.test(f.name));
+      if (!files.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      for (const f of files) await this.add3mf(f.name, await f.arrayBuffer(), files.length === 1);
+    });
   }
 
   /** The base with the tables (all prints, by month, cost, spools). */
@@ -3486,6 +3789,17 @@ class AddLinkModal extends Modal {
     });
     renderSpoolChips(contentEl, this.plugin, "", (name) => (this.spool = name));
     new Setting(contentEl).addButton((b) => b.setCta().setButtonText(t("add")).onClick(submit));
+    // A sliced project instead of a link (on a phone there is nothing to drop it on).
+    contentEl.createEl("p", { text: t("or3mf"), cls: "setting-item-description" });
+    const input = contentEl.createEl("input", { attr: { type: "file", accept: ".3mf", multiple: "" } });
+    input.style.display = "none";
+    input.addEventListener("change", async () => {
+      const files = [...(input.files || [])].filter((f) => /\.3mf$/i.test(f.name));
+      if (!files.length) return;
+      this.close();
+      for (const f of files) await this.plugin.add3mf(f.name, await f.arrayBuffer(), files.length === 1);
+    });
+    new Setting(contentEl).addButton((b) => b.setButtonText(t("choose3mf")).onClick(() => input.click()));
   }
 
   onClose() {
@@ -3654,6 +3968,7 @@ class BambuSettingTab extends PluginSettingTab {
     toggle(t("pasteToQueue"), "pasteToQueue", t("pasteToQueueDesc"));
     toggle(t("pasteReplace"), "pasteReplace", t("pasteReplaceDesc"));
     toggle(t("images"), "images", t("imagesDesc"));
+    toggle(t("keep3mf"), "keep3mf", t("keep3mfDesc"));
 
     new Setting(containerEl).setName(t("hCost")).setDesc(t("costDesc")).setHeading();
     const numeric = (v) => Math.max(0, num(v));
@@ -3736,4 +4051,4 @@ class BambuSettingTab extends PluginSettingTab {
 }
 
 module.exports = BambuPrintSync;
-module.exports._test = { num, filterBoard, sortBoard, modelEstimate, cloudColors, colorName, printStats, mainDevice, shouldYield, pageTitle, pageImage, imageExt, sniffImage, taskToRecord, matchSpool, whyNoSpool, autoSpools, parseUsage, parseFilaments, spoolUsage, normalizeName, cleanTitle, linkTarget, safeFileName, buildBase, parseModelUrl, computeCost, colorDistance, PRINTER_POWER, LOCALE_DEFAULTS };
+module.exports._test = { num, zipEntries, parse3mf, read3mf, filterBoard, sortBoard, modelEstimate, cloudColors, colorName, printStats, mainDevice, shouldYield, pageTitle, pageImage, imageExt, sniffImage, taskToRecord, matchSpool, whyNoSpool, autoSpools, parseUsage, parseFilaments, spoolUsage, normalizeName, cleanTitle, linkTarget, safeFileName, buildBase, parseModelUrl, computeCost, colorDistance, PRINTER_POWER, LOCALE_DEFAULTS };

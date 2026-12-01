@@ -618,3 +618,24 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* A .3mf dragged over the dashboard */
+.bambu-drop {
+  position: relative;
+}
+.bambu-drop.is-dragover::after {
+  content: attr(data-drop);
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--interactive-accent);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--background-primary) 85%, transparent);
+  color: var(--interactive-accent);
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+  pointer-events: none;
+}

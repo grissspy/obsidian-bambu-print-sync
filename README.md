@@ -24,6 +24,7 @@ Keep your 3D printing log where the rest of your notes live. **Bambu Print Sync*
 | | |
 |---|---|
 | 🗂 **Print queue** | Plan prints as notes and see them on a board: tabs Planned → Printing → Done / Failed, compact rows with the picture, usage, cost and spools, search by name and sorting by cost, time and weight. With several printers on the account, each row shows which one printed it. Tap a spool to change it. The tables open from the “Tables” button above the board. |
+| 🧊 **Queue from a .3mf** | Drop a sliced project from Bambu Studio or OrcaSlicer on the dashboard: each plate joins the queue with its weight, time, colours and picture, spools are matched by colour and the cost is worked out. |
 | 📎 **Queue from a link** | Click **Add model** above the board, paste a MakerWorld, Printables, Thingiverse or Cults3D link, and a planned print with the model's picture appears in the queue. |
 | 💰 **Spending at a glance** | The print dashboard opens with tiles: spent in total, this month, last month and on failed prints, with print count, kilograms and hours. It always uses the full width of the pane, even with *Readable line length* on (a dashboard made before 0.9.5 needs `cssclasses: bambu-dashboard` in its properties). |
 | 🎨 **Spools by colour** | *New spool* shows the material and colour pairs your printer actually used, as colour tiles; pick one, or choose a material from the list and a colour with the colour picker. When adding a model you can pick the spool by colour too. |
@@ -126,6 +127,7 @@ Your notes stay plain Markdown with properties. The plugin only reads and writes
 | `spool_late` | `true` | the spool was added after the print; the link is kept as it is |
 | `grams_estimated` | `true` | sync, for failed prints |
 | `estimate` | `true` | Add model: grams and time come from the MakerWorld page; the real job replaces them |
+| `model_file` | `[[Gauge.3mf]]` | A .3mf dropped on the dashboard, saved in the `Models` folder |
 | `model_url`, `model_site`, `makerworld_id` | `https://makerworld.com/…` | Add model, or the cloud sync |
 | `cover` | `[[bambu-123.png]]` | model page or Bambu cloud |
 | `bambu_task_id`, `bambu_title`, `printer`, `time_est_min`, `source` | | sync |
@@ -187,6 +189,10 @@ You can put the buttons into any note yourself:
 ```bambu-print-sync
 ```
 ````
+
+### From a .3mf file
+
+Sliced the model already? Drag the `.3mf` from Bambu Studio or OrcaSlicer onto the print dashboard (on a phone: **Add model → Choose a .3mf file**). Every sliced plate becomes a planned print with the slicer's weight and time, the filaments by colour and the plate picture; spools are matched by colour, the spool picker opens so you can check them, and the cost follows. The file is kept in the `Models` folder next to the notes and linked from the print (turn off *Keep .3mf files* to skip that). A project that was never sliced is queued without weight and time. When the job runs, the sync links it to the planned print by name or MakerWorld model and replaces the estimate with the real numbers. Only the small metadata inside the file is read, not the meshes.
 
 Prefer pasting links straight into notes? Turn on *Queue models from pasted links* in the settings: then a model link pasted into any note creates a card too.
 
