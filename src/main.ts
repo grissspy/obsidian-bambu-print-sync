@@ -61,6 +61,7 @@ const STRINGS = {
     whyNoColor: "{f} — no spool of this colour; there are: {list}",
     whyLater: "will be linked on the next sync",
     attachDone: "spools linked to prints: {n}",
+    foldersFound: "prints and spools are taken from the vault folders: {folders}",
     cmdBase: "Create tracker base",
     sbNoLogin: "Bambu: not logged in",
     sbNever: "Bambu: not synced yet",
@@ -295,6 +296,7 @@ const STRINGS = {
     whyNoColor: "{f} — нет катушки этого цвета; есть: {list}",
     whyLater: "привяжется при следующей синхронизации",
     attachDone: "катушки привязаны к печатям: {n}",
+    foldersFound: "печати и катушки берутся из папок хранилища: {folders}",
     cmdBase: "Создать базу учёта",
     sbNoLogin: "Bambu: не выполнен вход",
     sbNever: "Bambu: ещё не синхронизировано",
@@ -2008,6 +2010,8 @@ class BambuPrintSync extends Plugin {
 
   /** After start: keep this device's note current and warn if nobody imports prints. */
   async checkDevices() {
+    // By now vault sync has had time to bring notes from other devices.
+    await this.findFolders();
     const devices = this.readDevices();
     const id = this.deviceId();
     const me = devices.find((d) => d.id === id);
@@ -2592,7 +2596,46 @@ class BambuPrintSync extends Plugin {
 
   /* ---------- onboarding ---------- */
 
+  /**
+   * Folder settings live in this device's data.json, which vault sync does not carry, so a new device
+   * starts with the default folders while the vault keeps its prints elsewhere. When the set folder has
+   * no prints (or spools) and the vault has them in another folder, follow the vault.
+   */
+  async findFolders() {
+    const st = this.settings;
+    const isTemplate = (fm) => Object.values(fm).some((v) => typeof v === "string" && v.includes("{{"));
+    const where = (type) => {
+      const count = new Map();
+      for (const f of this.app.vault.getMarkdownFiles()) {
+        const fm = this.fm(f);
+        const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "";
+        if (fm.type !== type || !dir || isTemplate(fm)) continue;
+        count.set(dir, (count.get(dir) || 0) + 1);
+      }
+      let best = null;
+      let most = 0;
+      for (const [path, n] of count) if (n > most) [best, most] = [path, n];
+      return best;
+    };
+    const moved = [];
+    for (const [key, type] of [["printsFolder", "print"], ["spoolsFolder", "spool"]]) {
+      if (this.filesIn(st[key]).some((f) => this.fm(f).type === type)) continue;
+      const found = where(type);
+      if (found && found !== normalizePath(st[key])) {
+        st[key] = found;
+        moved.push(found);
+      }
+    }
+    if (!moved.length) return false;
+    await this.saveSettings();
+    new Notice(`Bambu: ${t("foldersFound", { folders: moved.join(", ") })}`, 10000);
+    this.refreshStats();
+    this.refreshSettings();
+    return true;
+  }
+
   async maybeOnboard() {
+    await this.findFolders();
     if (this.settings.onboarded) return;
     const root = this.rootFolder();
     const exists = this.app.vault.getAbstractFileByPath(normalizePath(this.settings.printsFolder)) ||

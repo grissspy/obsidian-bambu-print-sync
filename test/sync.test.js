@@ -751,6 +751,29 @@ fixture = {
   assert.ok(lastNotice().includes("not logged in"), lastNotice());
   plugin.settings.token = "x";
 
+  // A new device starts with the default folders while the synced vault keeps its prints elsewhere:
+  // the plugin follows the vault. Templates (with {{date}}) do not count.
+  {
+    const realPrints = plugin.settings.printsFolder;
+    const realSpools = plugin.settings.spoolsFolder;
+    add("Templates/Print.md", { type: "print", created: "{{date:YYYY-MM-DD}}" });
+    add("Templates/More/Print 2.md", { type: "print", created: "{{date}}" });
+    window.setTimeout = window.setTimeout || (() => 0);
+    window.clearTimeout = window.clearTimeout || (() => {});
+    const listAll = app.vault.getMarkdownFiles;
+    app.vault.getMarkdownFiles = () => [...files.values()].map((v) => v.file).filter((f) => f.path.endsWith(".md"));
+    assert.equal(await plugin.findFolders(), false, "nothing moves while the set folders have notes");
+    plugin.settings.printsFolder = "3D printing/Prints";
+    plugin.settings.spoolsFolder = "3D printing/Spools";
+    assert.equal(await plugin.findFolders(), true, "empty default folders follow the vault");
+    assert.equal(plugin.settings.printsFolder, realPrints);
+    assert.equal(plugin.settings.spoolsFolder, realSpools);
+    assert.ok(lastNotice().includes(realPrints), lastNotice());
+    app.vault.getMarkdownFiles = listAll;
+    files.delete("Templates/Print.md");
+    files.delete("Templates/More/Print 2.md");
+  }
+
   console.log("notices:", notices.join(" | "));
   console.log("All tests passed.");
 })().catch((e) => {
